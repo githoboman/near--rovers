@@ -88,9 +88,15 @@ async function main(): Promise<void> {
     }
   }
 
+  const network = process.env.NEAR_NETWORK || "testnet";
+  const rpcUrl =
+    network === "mainnet"
+      ? "https://rpc.mainnet.fastnear.com"
+      : "https://test.rpc.fastnear.com";
+
   upsertEnvVars(rootEnvPath, {
-    NEAR_NETWORK: "testnet",
-    NEAR_RPC_URL: "https://test.rpc.fastnear.com",
+    NEAR_NETWORK: network,
+    NEAR_RPC_URL: rpcUrl,
     NEAR_CONTRACT_ID: activeAccountId,
     NEAR_CONTRACT_PRIVATE_KEY: privateKey,
     NEAR_RESOLVER_ACCOUNT_ID: activeAccountId,
@@ -99,13 +105,13 @@ async function main(): Promise<void> {
   });
 
   upsertEnvVars(webEnvPath, {
-    NEXT_PUBLIC_NEAR_NETWORK: "testnet",
-    NEXT_PUBLIC_NEAR_RPC_URL: "https://test.rpc.fastnear.com",
+    NEXT_PUBLIC_NEAR_NETWORK: network,
+    NEXT_PUBLIC_NEAR_RPC_URL: rpcUrl,
     NEXT_PUBLIC_CONTRACT_ID: activeAccountId,
     NEXT_PUBLIC_SERVICES_URL: "http://localhost:3001",
   });
 
-  const provider = new JsonRpcProvider({ url: "https://test.rpc.fastnear.com" });
+  const provider = new JsonRpcProvider({ url: rpcUrl });
   let balanceNear = "0 (unfunded yet)";
   try {
     const acct = await provider.viewAccount({ accountId: activeAccountId });

@@ -94,7 +94,7 @@ export function IntentsDepositPreview() {
           originAsset,
           destinationAsset: "nep141:wrap.near",
           amount: baseAmount,
-          recipient: accountId || "perpetua-preview.testnet",
+          recipient: accountId || (NEAR_NETWORK === "mainnet" ? "perpetua-preview.near" : "perpetua-preview.testnet"),
           refundTo: trimmedRefund || "0x0000000000000000000000000000000000000000",
           slippageTolerance: 100,
           dry: true,
