@@ -335,7 +335,7 @@ export class JuryService {
             systemPrompt: `You are ${juror.name} on the Perpetua Hedera prediction market jury. ${juror.directive} Return strictly valid JSON.`,
             userPrompt,
             temperature: 0.15,
-            maxOutputTokens: 1024,
+            maxOutputTokens: 2048,
             jsonMode: true,
           });
           const parsed = extractJsonObject<{

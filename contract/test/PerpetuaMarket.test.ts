@@ -5,6 +5,7 @@ const HBAR = 100_000_000n; // 1e8 tinybars (Hedera EVM native msg.value unit)
 const hbar = (n: number) => BigInt(Math.round(n * 100_000_000));
 
 describe("PerpetuaMarket (Hedera EVM)", function () {
+  this.timeout(120_000);
   async function deployFixture() {
     const [owner, resolver, alice, bob, agent] = await hre.viem.getWalletClients();
     const publicClient = await hre.viem.getPublicClient();

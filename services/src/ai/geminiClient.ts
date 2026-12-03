@@ -100,12 +100,14 @@ export class GeminiClient {
 
     const parsed = JSON.parse(rawResponse) as {
       candidates?: Array<{
-        content?: { parts?: Array<{ text?: string }> };
+        content?: { parts?: Array<{ text?: string; thought?: boolean }> };
       }>;
     };
     const parts = parsed.candidates?.[0]?.content?.parts ?? [];
+    // Filter out Gemini 2.5 thinking-trace parts so JSON parsing sees only the final answer
     const content = parts
-      .map((p) => (typeof p.text === "string" ? p.text : ""))
+      .filter((p) => typeof p.text === "string" && !p.thought)
+      .map((p) => p.text!)
       .join("")
       .trim();
 

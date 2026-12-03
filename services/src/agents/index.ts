@@ -117,7 +117,7 @@ export class AutonomousAgentService {
             'Return strict JSON: {"fairYesPct":0-100,"confidence":0-100,"recommendEscalate":boolean,"reasoning":"concise trading rationale"}',
           ].join("\n"),
           temperature: 0.2,
-          maxOutputTokens: 512,
+          maxOutputTokens: 2048,
           jsonMode: true,
         });
         const parsed = extractJsonObject<GeminiTradeAssessment>(res.content);

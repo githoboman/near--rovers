@@ -166,7 +166,7 @@ export class PageGeneratorService {
             "You write neutral, rigorous encyclopedia articles whose epistemic hedging mirrors live prediction-market odds on Hedera. Output strictly valid JSON.",
           userPrompt: prompt,
           temperature: 0.2,
-          maxOutputTokens: 2048,
+          maxOutputTokens: 4096,
           jsonMode: true,
         });
         const parsed = extractJsonObject<{
