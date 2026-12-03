@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { parseHbarToWei, PRICE_SCALE, quoteBuy, quoteSell, WEI_PER_HBAR } from "@/lib/amm";
+import { parseHbarToWei, PRICE_SCALE, quoteBuy, quoteSell, TINYBAR_TO_WEIBAR, WEI_PER_HBAR } from "@/lib/amm";
 import {
   CONTRACT_ADDRESS,
   HCS_TOPIC_ID,
@@ -367,7 +367,7 @@ export function PerpetuaProvider({ children }: { children: React.ReactNode }) {
         await writeContract({
           functionName: "buy",
           args: [BigInt(claimId), outcome === "No" ? 1 : 0, minShares > 0n ? minShares : 1n],
-          value: depositWei,
+          value: depositWei * TINYBAR_TO_WEIBAR,
         });
         await loadFromServicesOrChain();
         await refreshClaim(claimId);
@@ -546,7 +546,7 @@ export function PerpetuaProvider({ children }: { children: React.ReactNode }) {
             assertedOutcome !== undefined,
             assertedOutcome === "No" ? 1 : 0,
           ],
-          value: bond,
+          value: bond * TINYBAR_TO_WEIBAR,
         });
         await loadFromServicesOrChain();
         await refreshClaim(claimId);
@@ -600,7 +600,7 @@ export function PerpetuaProvider({ children }: { children: React.ReactNode }) {
             assertedOutcome !== undefined,
             assertedOutcome === "No" ? 1 : 0,
           ],
-          value: minCounterBond,
+          value: minCounterBond * TINYBAR_TO_WEIBAR,
         });
         await loadFromServicesOrChain();
         await refreshClaim(claimId);
@@ -887,7 +887,7 @@ export function PerpetuaProvider({ children }: { children: React.ReactNode }) {
         await writeContract({
           functionName: "createClaim",
           args: [trimmedText, input.evidenceUris, input.category, BigInt(epochLengthSec)],
-          value: seedWei,
+          value: seedWei * TINYBAR_TO_WEIBAR,
         });
         await loadFromServicesOrChain();
         return await fetchOnChainClaimsCount().catch(() => bundles.length + 1);

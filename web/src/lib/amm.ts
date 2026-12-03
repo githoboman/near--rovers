@@ -3,8 +3,9 @@ import { Outcome } from "./types";
 export const BPS_DENOMINATOR = 10_000n;
 export const PRICE_SCALE = 1_000_000n;
 export const MAX_FEE_BPS = 1_000n;
-export const MIN_RESERVE = 1_000_000n;
-export const WEI_PER_HBAR = 1_000_000_000_000_000_000n; // 10^18 weibars per HBAR
+export const MIN_RESERVE = 1_000n;
+export const WEI_PER_HBAR = 100_000_000n; // 10^8 tinybars per HBAR (Hedera EVM native msg.value)
+export const TINYBAR_TO_WEIBAR = 10_000_000_000n; // 10^10 weibars per tinybar (JSON-RPC tx.value)
 
 export function priceE6(yesReserve: bigint, noReserve: bigint): { yes: number; no: number } {
   const total = yesReserve + noReserve;
@@ -147,10 +148,19 @@ export function quoteSell(
   };
 }
 
-export function formatHbar(wei: string | bigint, decimals = 3): string {
-  const val = typeof wei === "bigint" ? wei : BigInt(wei || "0");
+export function formatHbar(tinybars: string | bigint, decimals = 3): string {
+  const val = typeof tinybars === "bigint" ? tinybars : BigInt(tinybars || "0");
   const whole = val / WEI_PER_HBAR;
   const rem = val % WEI_PER_HBAR;
+  const fracStr = rem.toString().padStart(8, "0").slice(0, decimals);
+  return decimals > 0 ? `${whole.toString()}.${fracStr}` : whole.toString();
+}
+
+export function formatHbarFromRpcWei(wei: string | bigint, decimals = 2): string {
+  const val = typeof wei === "bigint" ? wei : BigInt(wei || "0");
+  const scale = 1_000_000_000_000_000_000n;
+  const whole = val / scale;
+  const rem = val % scale;
   const fracStr = rem.toString().padStart(18, "0").slice(0, decimals);
   return decimals > 0 ? `${whole.toString()}.${fracStr}` : whole.toString();
 }
@@ -159,7 +169,7 @@ export function parseHbarToWei(input: string): bigint {
   const cleaned = input.trim();
   if (!cleaned || !/^\d+(\.\d+)?$/.test(cleaned)) return 0n;
   const [intPart, fracPart = ""] = cleaned.split(".");
-  const paddedFrac = (fracPart + "0".repeat(18)).slice(0, 18);
+  const paddedFrac = (fracPart + "0".repeat(8)).slice(0, 8);
   return BigInt(intPart) * WEI_PER_HBAR + BigInt(paddedFrac);
 }
 

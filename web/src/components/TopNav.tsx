@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Wallet, LogOut, Menu, X } from "lucide-react";
-import { formatHbar } from "@/lib/amm";
+import { formatHbarFromRpcWei } from "@/lib/amm";
 import { CONTRACT_ADDRESS, NETWORK_LABEL } from "@/lib/hedera";
 import { useHedera } from "@/providers/HederaProvider";
 import { usePerpetua } from "@/providers/PerpetuaStore";
@@ -75,7 +75,7 @@ function WalletControl() {
           <span style={{ maxWidth: 120, overflow: "hidden", textOverflow: "ellipsis" }}>
             {accountId.length > 14 ? `${accountId.slice(0, 6)}…${accountId.slice(-4)}` : accountId}
           </span>
-          {balanceWei ? <span className="desktop-only"> · {formatHbar(balanceWei, 2)} ℏ</span> : null}
+          {balanceWei ? <span className="desktop-only"> · {formatHbarFromRpcWei(balanceWei, 2)} ℏ</span> : null}
         </span>
         <button
           type="button"

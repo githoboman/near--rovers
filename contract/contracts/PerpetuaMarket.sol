@@ -13,10 +13,10 @@ contract PerpetuaMarket {
     uint256 public constant PRICE_SCALE = 1_000_000;
     uint16 public constant MAX_FEE_BPS = 1_000; // 10%
     uint256 public constant CHALLENGER_REWARD_BPS = 5_000; // 50% of fee_pool
-    uint256 public constant MIN_RESERVE = 1_000_000;
-    uint256 public constant MIN_SEED_LIQUIDITY = 0.01 ether; // 0.01 HBAR in weibars
+    uint256 public constant MIN_RESERVE = 1_000;
+    uint256 public constant MIN_SEED_LIQUIDITY = 1_000_000; // 0.01 HBAR in tinybars (1 HBAR = 1e8 tinybars on Hedera EVM)
     uint16 public constant DEFAULT_FEE_BPS = 100; // 1%
-    uint256 public constant DEFAULT_ESCALATION_BOND = 0.5 ether; // 0.5 HBAR
+    uint256 public constant DEFAULT_ESCALATION_BOND = 50_000_000; // 0.5 HBAR in tinybars
     uint64 public constant DEFAULT_CHALLENGE_WINDOW_SEC = 300; // 5 minutes
     uint64 public constant MIN_EPOCH_LENGTH_SEC = 10;
     uint64 public constant MAX_EPOCH_LENGTH_SEC = 315_360_000; // 10 years

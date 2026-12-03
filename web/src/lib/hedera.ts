@@ -34,7 +34,7 @@ export const HCS_TOPIC_ID = process.env.NEXT_PUBLIC_HEDERA_HCS_TOPIC_ID || "";
 export const SERVICES_URL =
   process.env.NEXT_PUBLIC_SERVICES_URL || "http://localhost:3001";
 
-export const MIN_SEED_LIQUIDITY_WEI = 10_000_000_000_000_000n; // 0.01 HBAR
+export const MIN_SEED_LIQUIDITY_WEI = 1_000_000n; // 0.01 HBAR in tinybars
 
 export const HASHSCAN_BASE = `https://hashscan.io/${HEDERA_NETWORK}`;
 

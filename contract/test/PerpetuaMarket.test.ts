@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import hre from "hardhat";
-import { parseEther } from "viem";
+
+const HBAR = 100_000_000n; // 1e8 tinybars (Hedera EVM native msg.value unit)
+const hbar = (n: number) => BigInt(Math.round(n * 100_000_000));
 
 describe("PerpetuaMarket (Hedera EVM)", function () {
   async function deployFixture() {
@@ -10,7 +12,7 @@ describe("PerpetuaMarket (Hedera EVM)", function () {
       owner.account.address,
       resolver.account.address,
       100, // 1%
-      parseEther("0.5"),
+      hbar(0.5),
       60n, // 60s challenge window
       "0.0.5001234",
     ]);
@@ -26,7 +28,7 @@ describe("PerpetuaMarket (Hedera EVM)", function () {
         "audit_status",
         3600n,
       ],
-      { value: parseEther("2"), account: alice.account },
+      { value: hbar(2), account: alice.account },
     );
 
     const [pYes0, pNo0] = await contract.read.getPrice([1n, 1n]);
@@ -34,7 +36,7 @@ describe("PerpetuaMarket (Hedera EVM)", function () {
     assert.equal(pNo0, 500_000);
 
     await contract.write.buy([1n, 0, 1n], {
-      value: parseEther("0.5"),
+      value: hbar(0.5),
       account: alice.account,
     });
 
@@ -43,7 +45,7 @@ describe("PerpetuaMarket (Hedera EVM)", function () {
     assert.equal(pYes1 + pNo1, 1_000_000);
 
     const pos = await contract.read.getPosition([1n, 1n, alice.account.address]);
-    assert.ok(pos.yesShares > parseEther("0.5"));
+    assert.ok(pos.yesShares > hbar(0.5));
 
     const marketBeforeSell = await contract.read.getMarket([1n, 1n]);
     const kBefore = marketBeforeSell.yesReserve * marketBeforeSell.noReserve;
@@ -66,16 +68,16 @@ describe("PerpetuaMarket (Hedera EVM)", function () {
         "audit_status",
         3600n,
       ],
-      { value: parseEther("1"), account: alice.account },
+      { value: hbar(1), account: alice.account },
     );
 
     await contract.write.buy([1n, 0, 1n], {
-      value: parseEther("0.5"),
+      value: hbar(0.5),
       account: alice.account,
     });
 
     await contract.write.escalate([1n, true, 0], {
-      value: parseEther("0.5"),
+      value: hbar(0.5),
       account: bob.account,
     });
 
@@ -85,7 +87,7 @@ describe("PerpetuaMarket (Hedera EVM)", function () {
 
     // Counter-challenge with 2x bond (1.0 HBAR) asserting Yes (0) against False (2)
     await contract.write.challengeRuling([1n, true, 0], {
-      value: parseEther("1.0"),
+      value: hbar(1.0),
       account: alice.account,
     });
 
@@ -114,24 +116,24 @@ describe("PerpetuaMarket (Hedera EVM)", function () {
     const { contract, owner, alice, agent } = await deployFixture();
     await contract.write.createClaim(
       ["Hedera Token Service supports native atomic swaps", ["https://docs.hedera.com"], "authorship", 3600n],
-      { value: parseEther("1"), account: alice.account },
+      { value: hbar(1), account: alice.account },
     );
 
     await contract.write.registerAgent(
-      [agent.account.address, "Sentinel News Trader", parseEther("0.2"), parseEther("0.3")],
+      [agent.account.address, "Sentinel News Trader", hbar(0.2), hbar(0.3)],
       { account: owner.account },
     );
 
     // Within per-trade & daily limit -> succeeds
     await contract.write.agentBuy([1n, 0, 1n, "hcs:0.0.5001234:7"], {
-      value: parseEther("0.2"),
+      value: hbar(0.2),
       account: agent.account,
     });
 
     // Exceeds per-trade cap -> reverts
     await assert.rejects(
       contract.write.agentBuy([1n, 0, 1n, "hcs:0.0.5001234:8"], {
-        value: parseEther("0.25"),
+        value: hbar(0.25),
         account: agent.account,
       }),
       /Exceeds agent maxTradeWei/,
@@ -140,7 +142,7 @@ describe("PerpetuaMarket (Hedera EVM)", function () {
     // Exceeds daily cap (0.2 + 0.15 > 0.3) -> reverts
     await assert.rejects(
       contract.write.agentBuy([1n, 0, 1n, "hcs:0.0.5001234:9"], {
-        value: parseEther("0.15"),
+        value: hbar(0.15),
         account: agent.account,
       }),
       /Exceeds agent dailyLimitWei/,
@@ -152,7 +154,7 @@ describe("PerpetuaMarket (Hedera EVM)", function () {
     });
     await assert.rejects(
       contract.write.agentBuy([1n, 0, 1n, "hcs:0.0.5001234:10"], {
-        value: parseEther("0.05"),
+        value: hbar(0.05),
         account: agent.account,
       }),
       /Agent is paused/,

@@ -2,8 +2,6 @@
 
 An autonomous DeFi prediction-market encyclopedia built on **Hedera EVM** and **Hedera Consensus Service (HCS)**. Every factual claim is backed by a perpetual binary prediction market (`x * y = k`), competing **Gemini AI agents** evaluate live evidence and trade mispriced markets under on-chain & off-chain spending guardrails, and every decision and jury ruling is anchored immutably on **HCS** (verifiable on HashScan).
 
----
-
 ## Architecture Overview
 
 ```text

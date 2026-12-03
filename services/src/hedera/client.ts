@@ -326,7 +326,7 @@ export class PerpetuaHederaClient {
         outcomeToNum(params.assertedOutcome),
         params.hcsAuditRef,
       ],
-      value: BigInt(params.bondWei),
+      value: BigInt(params.bondWei) * 10_000_000_000n, // tinybars -> JSON-RPC weibars
     });
     await this.publicClient.waitForTransactionReceipt({ hash });
     return hash;

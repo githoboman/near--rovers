@@ -2,8 +2,8 @@ import type { Outcome } from "./types.ts";
 
 export const BPS_DENOM = 10_000n;
 export const PRICE_SCALE = 1_000_000n;
-export const WEI_PER_HBAR = 10n ** 18n;
-export const MIN_RESERVE = 1_000_000n;
+export const WEI_PER_HBAR = 100_000_000n; // 1e8 tinybars (Hedera EVM native msg.value unit)
+export const MIN_RESERVE = 1_000n;
 
 function divCeil(a: bigint, b: bigint): bigint {
   if (b <= 0n) throw new Error("Division by zero");
