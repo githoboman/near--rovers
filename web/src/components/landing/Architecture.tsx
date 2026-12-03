@@ -1,20 +1,16 @@
 "use client";
 
 import React, { useMemo } from "react";
-import { formatNear } from "@/lib/amm";
+import { formatHbar } from "@/lib/amm";
 import { usePerpetua } from "@/providers/PerpetuaStore";
 import { Reveal } from "@/components/Reveal";
 
-function formatWindow(ns: string): string {
-  try {
-    const seconds = Number(BigInt(ns) / 1_000_000_000n);
-    if (seconds < 120) return `${seconds}s`;
-    if (seconds < 7200) return `${Math.round(seconds / 60)} min`;
-    if (seconds < 172800) return `${Math.round(seconds / 3600)} h`;
-    return `${Math.round(seconds / 86400)} d`;
-  } catch {
-    return "—";
-  }
+function formatWindow(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds <= 0) return "—";
+  if (seconds < 120) return `${seconds}s`;
+  if (seconds < 7200) return `${Math.round(seconds / 60)} min`;
+  if (seconds < 172800) return `${Math.round(seconds / 3600)} h`;
+  return `${Math.round(seconds / 86400)} d`;
 }
 
 export function Architecture() {
@@ -24,8 +20,7 @@ export function Architecture() {
     () => bundles.reduce((acc, b) => acc + b.claim.evidence_uris.length, 0),
     [bundles]
   );
-  const asset =
-    config.collateral_asset === "NativeNear" ? "Native NEAR" : `NEP-141 · ${config.collateral_asset.Nep141.token_id}`;
+  const asset = "Native HBAR";
 
   const layers = [
     {
@@ -48,20 +43,20 @@ export function Architecture() {
     },
     {
       index: "03",
-      title: "AI jury",
-      body: "A contested claim can be escalated by posting a bond. The market freezes at its current price while NEAR AI Cloud's attested jury of models weighs the evidence. Each vote and the combined verdict are recorded with an attestation.",
+      title: "Autonomous AI Agents & Jury",
+      body: "Autonomous Gemini agents evaluate live evidence against market odds under strict spending guardrails, while contested claims are escalated to a 3-juror Gemini consensus anchored on Hedera Consensus Service (HCS).",
       facts: [
-        ["Escalation bond", `${formatNear(config.escalation_bond, 2)} Ⓝ`],
-        ["Counter-challenge", `${formatNear((BigInt(config.escalation_bond) * 2n).toString(), 2)} Ⓝ`],
+        ["Escalation bond", `${formatHbar(config.escalation_bond, 2)} ℏ`],
+        ["Counter-challenge", `${formatHbar((BigInt(config.escalation_bond) * 2n).toString(), 2)} ℏ`],
       ],
     },
     {
       index: "04",
       title: "On-chain settlement",
-      body: "A ruling is not final the moment it lands. It opens a challenge window in which it can be counter-challenged at a higher bond. Once the window closes, the market settles and holders redeem from the collateral vault on NEAR.",
+      body: "A ruling is not final the moment it lands. It opens a challenge window in which it can be counter-challenged at a 2x bond. Once the window closes, the market settles and holders redeem directly from the collateral vault on Hedera.",
       facts: [
-        ["Challenge window", `${formatWindow(config.challenge_window_ns)}${mode === "demo" ? " (demo)" : ""}`],
-        ["Settlement", "Contract-enforced"],
+        ["Challenge window", `${formatWindow(config.challenge_window_sec)}${mode === "demo" ? " (demo)" : ""}`],
+        ["Settlement", "Hedera EVM + HCS"],
       ],
     },
   ];
@@ -78,7 +73,7 @@ export function Architecture() {
           </Reveal>
           <Reveal delay={120}>
             <p className="l-lede" style={{ marginTop: 0, maxWidth: 520 }}>
-              Perpetua runs on NEAR Protocol alone. Parameters shown below are read from the active configuration
+              Perpetua runs on Hedera EVM + HCS. Parameters shown below are read from the active configuration
               {mode === "demo" ? " (Demo Ledger defaults)" : ""}.
             </p>
           </Reveal>

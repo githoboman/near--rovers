@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>Perpetua — Truth, priced in real time.</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --bg: #080b10;
+        --surface: #111720;
+        --surface-muted: #161e2a;
+        --border: #1f2833;
+        --border-strong: #2d3848;
+        --ink: #f4f5f7;
+        --muted: #929daa;
+        --accent: #00c08b;
+        --accent-strong: #19d3a0;
+        --accent-ink: #04130d;
+        --accent-bg: rgba(0, 192, 139, 0.12);
+        --accent-border: rgba(0, 192, 139, 0.34);
+        --contested: #e0a23a;
+        --no: #d4596c;
+        --font-sans: "Plus Jakarta Sans", sans-serif;
+        --font-serif: "Newsreader", serif;
+        --font-mono: "JetBrains Mono", monospace;
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+      }
+
+      #root {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--bg);
+      }
+
+      /* Subtle obsidian atmosphere + hairline grid */
+      .bg-grid {
+        position: absolute;
+        inset: 0;
+        background-image:
+          linear-gradient(to right, rgba(31, 40, 51, 0.35) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(31, 40, 51, 0.35) 1px, transparent 1px);
+        background-size: 96px 96px;
+        opacity: 0.55;
+      }
+
+      .bg-glow {
+        position: absolute;
+        width: 980px;
+        height: 980px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(0, 192, 139, 0.14) 0%, rgba(0, 192, 139, 0.03) 45%, transparent 72%);
+        top: -220px;
+        right: -120px;
+        pointer-events: none;
+      }
+
+      .bg-glow-2 {
+        position: absolute;
+        width: 820px;
+        height: 820px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(0, 192, 139, 0.09) 0%, transparent 70%);
+        bottom: -260px;
+        left: -140px;
+        pointer-events: none;
+      }
+
+      /* Top persistent chrome */
+      .topbar {
+        position: absolute;
+        top: 48px;
+        left: 88px;
+        right: 88px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        z-index: 20;
+      }
+
+      .brand-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 12px;
+        font-size: 18px;
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--ink);
+      }
+
+      .brand-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--accent);
+        box-shadow: 0 0 18px rgba(0, 192, 139, 0.75);
+      }
+
+      .near-tag {
+        font-family: var(--font-mono);
+        font-size: 15px;
+        color: var(--accent-strong);
+        background: var(--accent-bg);
+        border: 1px solid var(--accent-border);
+        padding: 8px 16px;
+        border-radius: 999px;
+      }
+
+      /* Scenes */
+      .scene {
+        position: absolute;
+        inset: 0;
+        padding: 136px 88px 88px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        opacity: 0;
+      }
+
+      .eyebrow {
+        font-family: var(--font-mono);
+        font-size: 16px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--accent-strong);
+        margin-bottom: 24px;
+      }
+
+      .hero-title {
+        font-size: 112px;
+        font-weight: 700;
+        line-height: 1.02;
+        letter-spacing: -0.035em;
+        color: var(--ink);
+        max-width: 1280px;
+      }
+
+      .hero-title .serif-italic {
+        font-family: var(--font-serif);
+        font-style: italic;
+        font-weight: 400;
+        color: var(--accent-strong);
+      }
+
+      .hero-lede {
+        margin-top: 32px;
+        font-size: 32px;
+        line-height: 1.45;
+        color: var(--muted);
+        max-width: 1040px;
+      }
+
+      .hero-steps {
+        margin-top: 56px;
+        display: flex;
+        gap: 20px;
+      }
+
+      .step-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 12px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 14px 22px;
+        font-size: 20px;
+        font-weight: 500;
+        color: var(--ink);
+      }
+
+      .step-num {
+        font-family: var(--font-mono);
+        font-size: 16px;
+        color: var(--accent-strong);
+      }
+
+      /* Scene 2: Problem vs Live Market */
+      .split-grid {
+        display: grid;
+        grid-template-columns: 0.9fr 1.1fr;
+        gap: 56px;
+        align-items: center;
+      }
+
+      .section-h2 {
+        font-size: 64px;
+        font-weight: 700;
+        line-height: 1.08;
+        letter-spacing: -0.03em;
+        color: var(--ink);
+      }
+
+      .section-copy {
+        margin-top: 24px;
+        font-size: 26px;
+        line-height: 1.5;
+        color: var(--muted);
+      }
+
+      .claim-card {
+        background: var(--surface);
+        border: 1px solid var(--border-strong);
+        border-radius: 20px;
+        padding: 40px;
+        box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55);
+      }
+
+      .claim-meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 22px;
+      }
+
+      .badge {
+        font-family: var(--font-mono);
+        font-size: 15px;
+        padding: 6px 14px;
+        border-radius: 999px;
+      }
+
+      .badge-open {
+        color: var(--accent-strong);
+        background: var(--accent-bg);
+        border: 1px solid var(--accent-border);
+      }
+
+      .badge-cat {
+        color: var(--muted);
+        background: var(--surface-muted);
+        border: 1px solid var(--border);
+      }
+
+      .claim-text {
+        font-family: var(--font-serif);
+        font-size: 36px;
+        line-height: 1.32;
+        color: var(--ink);
+      }
+
+      .prob-row {
+        margin-top: 34px;
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+      }
+
+      .prob-value {
+        font-family: var(--font-mono);
+        font-size: 56px;
+        font-weight: 600;
+        color: var(--accent-strong);
+      }
+
+      .prob-label {
+        font-family: var(--font-mono);
+        font-size: 18px;
+        color: var(--muted);
+      }
+
+      .prob-track {
+        margin-top: 16px;
+        height: 14px;
+        background: rgba(212, 89, 108, 0.25);
+        border-radius: 999px;
+        overflow: hidden;
+        border: 1px solid var(--border);
+      }
+
+      .prob-fill {
+        height: 100%;
+        width: 50%;
+        background: linear-gradient(90deg, var(--accent), var(--accent-strong));
+        border-radius: 999px;
+      }
+
+      .pool-stats {
+        margin-top: 26px;
+        padding-top: 22px;
+        border-top: 1px solid var(--border);
+        display: flex;
+        justify-content: space-between;
+        font-family: var(--font-mono);
+        font-size: 17px;
+        color: var(--muted);
+      }
+
+      /* Scene 3: 4 Architecture Layers */
+      .arch-grid {
+        margin-top: 40px;
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 24px;
+      }
+
+      .arch-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        padding: 32px 34px;
+      }
+
+      .arch-idx {
+        font-family: var(--font-mono);
+        font-size: 16px;
+        color: var(--accent-strong);
+        margin-bottom: 12px;
+      }
+
+      .arch-title {
+        font-size: 28px;
+        font-weight: 600;
+        color: var(--ink);
+        margin-bottom: 10px;
+      }
+
+      .arch-body {
+        font-size: 20px;
+        line-height: 1.48;
+        color: var(--muted);
+      }
+
+      /* Scene 4: TEE Jury & Settlement */
+      .tee-layout {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 40px;
+        align-items: center;
+      }
+
+      .jury-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+
+      .jury-card {
+        background: var(--surface);
+        border: 1px solid var(--border-strong);
+        border-radius: 16px;
+        padding: 24px 28px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .jury-model {
+        font-size: 22px;
+        font-weight: 600;
+        color: var(--ink);
+      }
+
+      .jury-sub {
+        font-family: var(--font-mono);
+        font-size: 15px;
+        color: var(--muted);
+        margin-top: 4px;
+      }
+
+      .vote-yes {
+        font-family: var(--font-mono);
+        font-size: 18px;
+        font-weight: 600;
+        color: var(--accent-strong);
+        background: var(--accent-bg);
+        border: 1px solid var(--accent-border);
+        padding: 8px 18px;
+        border-radius: 999px;
+      }
+
+      .attest-box {
+        background: var(--surface);
+        border: 1px solid var(--accent-border);
+        border-radius: 20px;
+        padding: 40px;
+      }
+
+      .attest-title {
+        font-size: 32px;
+        font-weight: 600;
+        color: var(--ink);
+        margin-bottom: 16px;
+      }
+
+      .attest-hash {
+        margin-top: 24px;
+        font-family: var(--font-mono);
+        font-size: 17px;
+        color: var(--accent-strong);
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 16px 20px;
+      }
+
+      /* Scene 5: Outro */
+      .outro {
+        align-items: center;
+        text-align: center;
+      }
+
+      .outro-wordmark {
+        font-size: 108px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        color: var(--ink);
+      }
+
+      .outro-tagline {
+        margin-top: 20px;
+        font-family: var(--font-serif);
+        font-style: italic;
+        font-size: 46px;
+        color: var(--accent-strong);
+      }
+
+      .outro-sub {
+        margin-top: 32px;
+        font-family: var(--font-mono);
+        font-size: 20px;
+        color: var(--muted);
+        letter-spacing: 0.06em;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="20.5"
+      data-width="1920"
+      data-height="1080"
+    >
+      <div class="bg-grid"></div>
+      <div class="bg-glow"></div>
+      <div class="bg-glow-2"></div>
+
+      <!-- Audio Bed + SFX -->
+      <audio
+        src="assets/music/happy-beats-business-moves-vol-1-by-ende-dot-app.mp3"
+        data-start="0"
+        data-duration="20.5"
+        data-track-index="1"
+        data-volume="0.22"
+        data-fade-in="0.4"
+        data-fade-out="1.5"
+      ></audio>
+      <audio src="assets/sfx/impactSoft_medium_001.ogg" data-start="3.5" data-duration="0.4" data-track-index="2" data-volume="0.55"></audio>
+      <audio src="assets/sfx/impactSoft_medium_001.ogg" data-start="8.0" data-duration="0.4" data-track-index="2" data-volume="0.55"></audio>
+      <audio src="assets/sfx/bong_001.ogg" data-start="9.0" data-duration="0.3" data-track-index="3" data-volume="0.45"></audio>
+      <audio src="assets/sfx/bong_001.ogg" data-start="10.2" data-duration="0.3" data-track-index="3" data-volume="0.45"></audio>
+      <audio src="assets/sfx/impactSoft_medium_001.ogg" data-start="13.5" data-duration="0.4" data-track-index="2" data-volume="0.55"></audio>
+      <audio src="assets/sfx/impactBell_heavy_000.ogg" data-start="17.02" data-duration="1.2" data-track-index="2" data-volume="0.65"></audio>
+
+      <!-- Persistent Chrome -->
+      <div class="topbar">
+        <div class="brand-pill">
+          <span class="brand-dot"></span>
+          <span>PERPETUA</span>
+        </div>
+        <div class="near-tag">NEAR Protocol · NEAR AI Cloud</div>
+      </div>
+
+      <!-- Scene 1: Hero Hook (0s - 3.5s) -->
+      <section id="scene-1" class="scene clip" data-start="0" data-duration="3.8" data-track-index="0">
+        <p class="eyebrow" id="s1-eyebrow">Prediction-market encyclopedia on NEAR</p>
+        <h1 class="hero-title" id="s1-title">
+          Truth, priced in <span class="serif-italic">real time.</span>
+        </h1>
+        <p class="hero-lede" id="s1-lede">
+          An evolving encyclopedia where every claim is backed by a perpetual prediction market and AI-powered verification.
+        </p>
+        <div class="hero-steps" id="s1-steps">
+          <div class="step-chip"><span class="step-num">01</span> Evidence</div>
+          <div class="step-chip"><span class="step-num">02</span> Prediction Markets</div>
+          <div class="step-chip"><span class="step-num">03</span> AI Jury</div>
+          <div class="step-chip"><span class="step-num">04</span> Settlement</div>
+        </div>
+      </section>
+
+      <!-- Scene 2: Live Market Claim Card (3.5s - 8.0s) -->
+      <section id="scene-2" class="scene clip" data-start="3.5" data-duration="4.8" data-track-index="0">
+        <div class="split-grid">
+          <div>
+            <p class="eyebrow">Perpetual binary AMM</p>
+            <h2 class="section-h2">Static wikis guess. Markets price conviction.</h2>
+            <p class="section-copy">
+              Every claim runs a continuous <code style="color:#f4f5f7">x * y = k</code> pool on NEAR. Implied probability updates on every trade—no order books, no waiting for a round to close.
+            </p>
+          </div>
+          <div class="claim-card" id="s2-card">
+            <div class="claim-meta">
+              <span class="badge badge-open">Claim #4 · Open</span>
+              <span class="badge badge-cat">audit_status</span>
+            </div>
+            <p class="claim-text">
+              “NEAR Intents Verifier contract (intents.near) had zero critical unresolved findings at public release.”
+            </p>
+            <div class="prob-row">
+              <span class="prob-value" id="s2-prob">50.0%</span>
+              <span class="prob-label">Implied YES Confidence</span>
+            </div>
+            <div class="prob-track">
+              <div class="prob-fill" id="s2-fill"></div>
+            </div>
+            <div class="pool-stats">
+              <span>Pool: 3.1 Ⓝ YES · 9.8 Ⓝ NO</span>
+              <span>Fee: 0.30% · Native NEAR</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Scene 3: Four Verification Layers (8.0s - 13.5s) -->
+      <section id="scene-3" class="scene clip" data-start="8.0" data-duration="5.8" data-track-index="0">
+        <p class="eyebrow">Verification architecture</p>
+        <h2 class="section-h2">Four layers between a claim and a verdict.</h2>
+        <div class="arch-grid">
+          <div class="arch-card" id="arch-1">
+            <div class="arch-idx">01 · EVIDENCE</div>
+            <div class="arch-title">Evidence-backed claims</div>
+            <div class="arch-body">Falsifiable statements stored on-chain with attested AI-synthesized confidence articles.</div>
+          </div>
+          <div class="arch-card" id="arch-2">
+            <div class="arch-idx">02 · MARKETS</div>
+            <div class="arch-title">Continuous prediction markets</div>
+            <div class="arch-body">YES and NO shares trade continuously against a collateralized NEAR AMM vault.</div>
+          </div>
+          <div class="arch-card" id="arch-3">
+            <div class="arch-idx">03 · AI JURY</div>
+            <div class="arch-title">Confidential TEE AI jury</div>
+            <div class="arch-body">Contested claims freeze while 3 independent models weigh evidence inside NEAR AI Cloud.</div>
+          </div>
+          <div class="arch-card" id="arch-4">
+            <div class="arch-idx">04 · SETTLEMENT</div>
+            <div class="arch-title">On-chain settlement</div>
+            <div class="arch-body">Challengeable bond window protects finality before contract-enforced payouts on NEAR.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Scene 4: Confidential TEE Jury (13.5s - 17.0s) -->
+      <section id="scene-4" class="scene clip" data-start="13.5" data-duration="3.8" data-track-index="0">
+        <div class="tee-layout">
+          <div class="jury-stack">
+            <div class="jury-card" id="jury-1">
+              <div>
+                <div class="jury-model">DeepSeek-V3 · TEE Enclave</div>
+                <div class="jury-sub">NEAR AI Cloud · Confidential Compute</div>
+              </div>
+              <span class="vote-yes">VOTE: YES</span>
+            </div>
+            <div class="jury-card" id="jury-2">
+              <div>
+                <div class="jury-model">Qwen-2.5 · TEE Enclave</div>
+                <div class="jury-sub">NEAR AI Cloud · Confidential Compute</div>
+              </div>
+              <span class="vote-yes">VOTE: YES</span>
+            </div>
+            <div class="jury-card" id="jury-3">
+              <div>
+                <div class="jury-model">Llama-3.3 · TEE Enclave</div>
+                <div class="jury-sub">NEAR AI Cloud · Confidential Compute</div>
+              </div>
+              <span class="vote-yes">VOTE: YES</span>
+            </div>
+          </div>
+          <div class="attest-box" id="attest-box">
+            <p class="eyebrow" style="margin-bottom:14px">Cryptographic Finality</p>
+            <h3 class="attest-title">3 / 3 Supermajority Attested</h3>
+            <p class="section-copy" style="font-size:22px; margin-top:12px;">
+              Every model vote and synthesized encyclopedia hash is signed inside hardware TEEs and verified on-chain before collateral settles.
+            </p>
+            <div class="attest-hash">Ed25519 · sig: 0x9f4a...e81c · Challenge Window: Contract-Enforced</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Scene 5: Outro Payoff (17.0s - 20.5s) -->
+      <section id="scene-5" class="scene outro clip" data-start="17.0" data-duration="3.5" data-track-index="0">
+        <div class="outro-wordmark" id="outro-mark">PERPETUA</div>
+        <div class="outro-tagline" id="outro-tag">Truth, priced in real time.</div>
+        <div class="outro-sub" id="outro-sub">NEAR PROTOCOL · NEAR AI CLOUD · PERPETUAL MARKETS</div>
+      </section>
+    </div>
+
+    <script>
+      window.__timelines = window.__timelines || {};
+      const tl = gsap.timeline({ paused: true });
+
+      // Scene 1: 0 -> 3.5s
+      tl.set("#scene-1", { opacity: 1 }, 0)
+        .fromTo("#s1-eyebrow", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 0.05)
+        .fromTo("#s1-title", { opacity: 0, y: 26 }, { opacity: 1, y: 0, duration: 0.55, ease: "power3.out" }, 0.2)
+        .fromTo("#s1-lede", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 0.45)
+        .fromTo("#s1-steps .step-chip", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.4, stagger: 0.1, ease: "power3.out" }, 0.7)
+        .to("#scene-1", { opacity: 0, duration: 0.35, ease: "power2.inOut" }, 3.25);
+
+      // Scene 2: 3.5 -> 8.0s
+      const probObj = { val: 50.0 };
+      tl.fromTo("#scene-2", { opacity: 0 }, { opacity: 1, duration: 0.35, ease: "power2.out" }, 3.45)
+        .fromTo("#s2-card", { opacity: 0, y: 24, scale: 0.98 }, { opacity: 1, y: 0, scale: 1, duration: 0.55, ease: "power3.out" }, 3.65)
+        .to("#s2-fill", { width: "76%", duration: 1.4, ease: "power3.out" }, 4.25)
+        .to(
+          probObj,
+          {
+            val: 76.0,
+            duration: 1.4,
+            ease: "power3.out",
+            onUpdate: () => {
+              const el = document.getElementById("s2-prob");
+              if (el) el.textContent = probObj.val.toFixed(1) + "%";
+            },
+          },
+          4.25
+        )
+        .to("#scene-2", { opacity: 0, duration: 0.35, ease: "power2.inOut" }, 7.75);
+
+      // Scene 3: 8.0 -> 13.5s
+      tl.fromTo("#scene-3", { opacity: 0 }, { opacity: 1, duration: 0.35, ease: "power2.out" }, 7.95)
+        .fromTo("#arch-1, #arch-2, #arch-3, #arch-4", { opacity: 0, y: 22 }, { opacity: 1, y: 0, duration: 0.5, stagger: 0.35, ease: "power3.out" }, 8.3)
+        .to("#scene-3", { opacity: 0, duration: 0.35, ease: "power2.inOut" }, 13.25);
+
+      // Scene 4: 13.5 -> 17.0s
+      tl.fromTo("#scene-4", { opacity: 0 }, { opacity: 1, duration: 0.35, ease: "power2.out" }, 13.45)
+        .fromTo("#jury-1, #jury-2, #jury-3", { opacity: 0, x: -24 }, { opacity: 1, x: 0, duration: 0.45, stagger: 0.22, ease: "power3.out" }, 13.7)
+        .fromTo("#attest-box", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 14.3)
+        .to("#scene-4", { opacity: 0, duration: 0.35, ease: "power2.inOut" }, 16.75);
+
+      // Scene 5: 17.0 -> 20.5s
+      tl.fromTo("#scene-5", { opacity: 0 }, { opacity: 1, duration: 0.35, ease: "power2.out" }, 16.95)
+        .fromTo("#outro-mark", { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.55, ease: "power3.out" }, 17.02)
+        .fromTo("#outro-tag", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 17.35)
+        .fromTo("#outro-sub", { opacity: 0 }, { opacity: 1, duration: 0.45, ease: "power2.out" }, 17.7);
+
+      window.__timelines["main"] = tl;
+      window.tl = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>
+

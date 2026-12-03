@@ -1,6 +1,6 @@
 import React from "react";
 import { ShieldCheck } from "lucide-react";
-import { formatNear, formatPct } from "@/lib/amm";
+import { formatHbar, formatPct } from "@/lib/amm";
 import { chainTimeToDate, formatDateTime, shortHash } from "@/lib/format";
 import { ClaimBundle } from "@/lib/types";
 
@@ -85,12 +85,6 @@ export function ResolutionRecord({ bundle }: { bundle: ClaimBundle }) {
                       </span>
                     </div>
                     <p style={{ marginTop: 8, fontSize: 14, color: "var(--muted)", lineHeight: 1.6 }}>{mv.rationale}</p>
-                    {(mv.signatureKind || mv.signingAddress) && (
-                      <p className="tabular" style={{ marginTop: 8, fontSize: 11.5, color: "var(--muted-light)", overflowWrap: "anywhere" }}>
-                        {mv.signatureKind === "provider_tee" ? "TEE-signed" : mv.signatureKind === "gateway" ? "Gateway-signed" : "Signed"}
-                        {mv.signingAddress ? ` · ${mv.signingAddress}` : ""}
-                      </p>
-                    )}
                   </li>
                 );
               })}
@@ -135,7 +129,7 @@ export function ResolutionRecord({ bundle }: { bundle: ClaimBundle }) {
             <dt>Asserted outcome</dt>
             <dd>{market.challenger_side ?? "—"}</dd>
             <dt>Bond</dt>
-            <dd>{formatNear(market.challenger_bond, 2)} Ⓝ</dd>
+            <dd>{formatHbar(market.challenger_bond, 2)} ℏ</dd>
             <dt>Escalated</dt>
             <dd>
               <time suppressHydrationWarning dateTime={escalatedAt?.toISOString()}>
@@ -156,7 +150,7 @@ export function ResolutionRecord({ bundle }: { bundle: ClaimBundle }) {
             <dt>Asserted outcome</dt>
             <dd>{market.counter_side ?? "—"}</dd>
             <dt>Bond</dt>
-            <dd>{formatNear(market.counter_bond, 2)} Ⓝ</dd>
+            <dd>{formatHbar(market.counter_bond, 2)} ℏ</dd>
           </dl>
         ) : (
           <Empty>The ruling has not been counter-challenged.</Empty>

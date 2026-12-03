@@ -5,7 +5,7 @@ import React, { useEffect, useRef } from "react";
 /**
  * Orbital network visualization (Canvas 2D).
  *
- * A NEAR Protocol node sits at the centre; four nodes orbit it in pipeline
+ * A Hedera node sits at the centre; four nodes orbit it in pipeline
  * order: Evidence -> Prediction Markets -> AI Jury -> Settlement. Thin lines
  * link each node to the centre and to its neighbour in the pipeline. This is a
  * conceptual map of Perpetua's own verification flow, nothing else.
@@ -29,9 +29,9 @@ const DECOR_RINGS = [
   { radius: 1.22, tilt: 1.14, rot: -0.5 },
 ] as const;
 
-const ACCENT = "0, 192, 139";
-const INK = "244, 245, 247";
-const MUTED = "146, 157, 170";
+const ACCENT = "59, 130, 246";
+const INK = "255, 255, 255";
+const MUTED = "203, 213, 225";
 const PERSPECTIVE = 3.4;
 
 interface Particle {
@@ -315,7 +315,7 @@ export function OrbitalNetwork({ className }: { className?: string }) {
         }
       }
 
-      // Central NEAR node
+      // Central Hedera node
       const breath = reduced ? 0.5 : 0.5 + 0.5 * Math.sin(t * 0.9);
       const coreR = Math.max(11, R * 0.06);
       glow(centre.x, centre.y, R * 0.62, 0.16 + breath * 0.07);
@@ -330,7 +330,7 @@ export function OrbitalNetwork({ className }: { className?: string }) {
       ctx.arc(centre.x, centre.y, coreR * (1.6 + rp * 4.2), 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.fillStyle = "#07120f";
+      ctx.fillStyle = "#060d1c";
       ctx.beginPath();
       ctx.arc(centre.x, centre.y, coreR, 0, Math.PI * 2);
       ctx.fill();
@@ -354,7 +354,7 @@ export function OrbitalNetwork({ className }: { className?: string }) {
       ctx.textBaseline = "top";
       (ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = "1.6px";
       ctx.fillStyle = `rgba(${INK}, 0.78)`;
-      ctx.fillText("NEAR PROTOCOL", centre.x, centre.y + coreR * 1.55 + 10);
+      ctx.fillText("HEDERA NETWORK", centre.x, centre.y + coreR * 1.55 + 10);
 
       // Orbiting nodes (back-to-front so near nodes overlap far ones)
       const order = nodePos.map((p, i) => ({ p, i })).sort((a, b) => a.p.z - b.p.z);
@@ -365,7 +365,7 @@ export function OrbitalNetwork({ className }: { className?: string }) {
         const alpha = 0.55 + depth * 0.45;
 
         glow(p.x, p.y, nodeR * 5.5, 0.14 * alpha);
-        ctx.fillStyle = "#0b1118";
+        ctx.fillStyle = "#090f1d";
         ctx.beginPath();
         ctx.arc(p.x, p.y, nodeR, 0, Math.PI * 2);
         ctx.fill();
@@ -494,7 +494,7 @@ export function OrbitalNetwork({ className }: { className?: string }) {
       ref={canvasRef}
       className={className}
       role="img"
-      aria-label="Orbital diagram. A NEAR Protocol node sits at the centre with four nodes orbiting it: Evidence, Prediction Markets, AI Jury and Settlement."
+      aria-label="Orbital diagram. A Hedera node sits at the centre with four nodes orbiting it: Evidence, Prediction Markets, AI Jury and Settlement."
     />
   );
 }

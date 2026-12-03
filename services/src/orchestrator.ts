@@ -1,3 +1,4 @@
+import type { AutonomousAgentService } from "./agents/index.ts";
 import type { PerpetuaServiceConfig } from "./config.ts";
 import type { PerpetuaDatabase } from "./db/index.ts";
 import type { PageGeneratorService } from "./generator/index.ts";
@@ -8,6 +9,7 @@ export interface CycleResult {
   sync: SyncSummary;
   rulingsProcessed: number;
   pagesGenerated: number;
+  agentDecisions: number;
 }
 
 export class PerpetuaOrchestrator {
@@ -16,6 +18,7 @@ export class PerpetuaOrchestrator {
   private readonly indexer: PerpetuaIndexer;
   private readonly jury: JuryService;
   private readonly generator: PageGeneratorService;
+  private readonly agents?: AutonomousAgentService;
 
   constructor(opts: {
     config: PerpetuaServiceConfig;
@@ -23,18 +26,21 @@ export class PerpetuaOrchestrator {
     indexer: PerpetuaIndexer;
     jury: JuryService;
     generator: PageGeneratorService;
+    agents?: AutonomousAgentService;
   }) {
     this.config = opts.config;
     this.db = opts.db;
     this.indexer = opts.indexer;
     this.jury = opts.jury;
     this.generator = opts.generator;
+    this.agents = opts.agents;
   }
 
   async runCycle(trigger = "poll"): Promise<CycleResult> {
     const sync = await this.indexer.syncOnce(trigger);
     let rulingsProcessed = 0;
     let pagesGenerated = 0;
+    let agentDecisions = 0;
 
     if (this.config.autoRunJury) {
       for (const { claim, market } of sync.escalatedMarkets) {
@@ -54,8 +60,6 @@ export class PerpetuaOrchestrator {
         await this.generator.generateAndPublishPage(claim, market);
         pagesGenerated += 1;
       }
-
-      // Also generate pages for synced claims that have never had a page generated yet.
       for (const stored of this.db.listClaims()) {
         if (processedIds.has(stored.id)) continue;
         if (this.db.getLatestGeneratedPage(stored.id)) continue;
@@ -66,7 +70,11 @@ export class PerpetuaOrchestrator {
       }
     }
 
-    return { sync, rulingsProcessed, pagesGenerated };
+    if (this.config.autoRunAgents && this.agents) {
+      const decisions = await this.agents.runAgentCycle({ maxClaims: 2 });
+      agentDecisions = decisions.length;
+    }
+
+    return { sync, rulingsProcessed, pagesGenerated, agentDecisions };
   }
 }
-

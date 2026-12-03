@@ -4,8 +4,7 @@ import React, { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Sparkles, Scale, AlertCircle } from "lucide-react";
-import { IntentsDepositPreview } from "@/components/IntentsDepositPreview";
-import { NETWORK_LABEL } from "@/lib/near";
+import { NETWORK_LABEL } from "@/lib/hedera";
 import { usePerpetua } from "@/providers/PerpetuaStore";
 
 export default function CreateClaimPage() {
@@ -15,14 +14,14 @@ export default function CreateClaimPage() {
   const [category, setCategory] = useState("audit_status");
   const [urisRaw, setUrisRaw] = useState("https://github.com/");
   const [epochHours, setEpochHours] = useState(168);
-  const [seedNear, setSeedNear] = useState("1.0");
+  const [seedHbar, setSeedHbar] = useState("1.0");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const parsedSeed = useMemo(() => {
-    const val = parseFloat(seedNear);
+    const val = parseFloat(seedHbar);
     return isNaN(val) || val <= 0 ? 1.0 : val;
-  }, [seedNear]);
+  }, [seedHbar]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -38,7 +37,7 @@ export default function CreateClaimPage() {
         evidenceUris,
         category,
         epochHours,
-        seedNear,
+        seedHbar,
       });
       router.push(`/claims/${id}`);
     } catch (err) {
@@ -77,8 +76,8 @@ export default function CreateClaimPage() {
           Propose Protocol Fact Claim
         </h1>
         <p style={{ fontSize: 13, color: "var(--muted)", marginTop: 4 }}>
-          Initializes an epoch-1 continuous constant-product market at 50/50 equilibrium on NEAR{" "}
-          {mode === "demo" ? "(Demo Ledger)" : `(${NETWORK_LABEL})`}.
+          Initializes an epoch-1 continuous constant-product market at 50/50 equilibrium on{" "}
+          {mode === "demo" ? "Hedera (Demo Ledger)" : NETWORK_LABEL}.
         </p>
       </div>
 
@@ -131,15 +130,15 @@ export default function CreateClaimPage() {
               htmlFor="claim-seed"
               style={{ display: "block", fontSize: 12.5, fontWeight: 500, color: "var(--ink)", marginBottom: 6 }}
             >
-              Initial Seed Liquidity (NEAR)
+              Initial Seed Liquidity (HBAR)
             </label>
             <input
               id="claim-seed"
               type="text"
               required
               className="field-input tabular"
-              value={seedNear}
-              onChange={(e) => setSeedNear(e.target.value)}
+              value={seedHbar}
+              onChange={(e) => setSeedHbar(e.target.value)}
             />
           </div>
         </div>
@@ -197,7 +196,7 @@ export default function CreateClaimPage() {
             <span>Market Initialization:</span>
           </div>
           <span className="tabular" style={{ color: "var(--ink)", fontWeight: 500 }}>
-            YES {(parsedSeed / 2).toFixed(2)} Ⓝ · NO {(parsedSeed / 2).toFixed(2)} Ⓝ · 50.0% Implied
+            Equal YES / NO Reserves ({parsedSeed.toFixed(2)} ℏ) · 50.0% Implied
           </span>
         </div>
 
@@ -226,12 +225,10 @@ export default function CreateClaimPage() {
           </Link>
           <button type="submit" className="btn btn-primary" disabled={submitting || !text.trim()}>
             <Sparkles size={13} />
-            <span>{submitting ? "Deploying on NEAR..." : "Propose Claim & Seed Market"}</span>
+            <span>{submitting ? "Deploying on Hedera..." : "Propose Claim & Seed Market"}</span>
           </button>
         </div>
       </form>
-
-      <IntentsDepositPreview />
     </div>
   );
 }

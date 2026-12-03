@@ -1,7 +1,7 @@
 import { priceE6 } from "../amm.ts";
 import type { PerpetuaServiceConfig } from "../config.ts";
 import type { PerpetuaDatabase } from "../db/index.ts";
-import type { PerpetuaNearClient } from "../near/client.ts";
+import type { PerpetuaHederaClient } from "../hedera/client.ts";
 import type { ClaimView, MarketView } from "../types.ts";
 
 export interface SyncSummary {
@@ -14,19 +14,19 @@ export interface SyncSummary {
 
 export class PerpetuaIndexer {
   private readonly db: PerpetuaDatabase;
-  private readonly nearClient: PerpetuaNearClient;
+  private readonly hederaClient: PerpetuaHederaClient;
 
   constructor(
     _config: PerpetuaServiceConfig,
     db: PerpetuaDatabase,
-    nearClient: PerpetuaNearClient,
+    hederaClient: PerpetuaHederaClient,
   ) {
     this.db = db;
-    this.nearClient = nearClient;
+    this.hederaClient = hederaClient;
   }
 
   async syncOnce(triggerEvent = "poll"): Promise<SyncSummary> {
-    if (!this.nearClient.isConfigured()) {
+    if (!this.hederaClient.isConfigured()) {
       return {
         claimsSynced: 0,
         marketsSynced: 0,
@@ -37,8 +37,8 @@ export class PerpetuaIndexer {
     }
 
     const [contractConfig, totalClaims] = await Promise.all([
-      this.nearClient.getConfig(),
-      this.nearClient.getClaimsCount(),
+      this.hederaClient.getConfig(),
+      this.hederaClient.getClaimsCount(),
     ]);
     this.db.setKv("contract_config", JSON.stringify(contractConfig));
 
@@ -50,7 +50,7 @@ export class PerpetuaIndexer {
     const settledOrChangedClaims: Array<{ claim: ClaimView; market: MarketView }> = [];
 
     for (let fromIndex = 0; fromIndex < totalClaims; fromIndex += pageSize) {
-      const batch = await this.nearClient.getClaims(fromIndex, pageSize);
+      const batch = await this.hederaClient.getClaims(fromIndex, pageSize);
       for (const claim of batch) {
         this.db.upsertClaim(claim);
         claimsSynced += 1;
@@ -60,7 +60,7 @@ export class PerpetuaIndexer {
       for (let i = 0; i < batch.length; i += marketConcurrency) {
         const slice = batch.slice(i, i + marketConcurrency);
         const markets = await Promise.all(
-          slice.map((c) => this.nearClient.getMarket(c.id, c.current_epoch)),
+          slice.map((c) => this.hederaClient.getMarket(c.id, c.current_epoch)),
         );
 
         for (let j = 0; j < slice.length; j++) {
@@ -84,17 +84,12 @@ export class PerpetuaIndexer {
             fee_pool: market.fee_pool,
             trigger_event: triggerEvent,
           });
-          if (recorded) {
-            pricePointsRecorded += 1;
-          }
+          if (recorded) pricePointsRecorded += 1;
 
           if (market.status === "Escalated") {
             escalatedMarkets.push({ claim, market });
           }
-
-          const priceChanged =
-            recorded || !prevMarket || prevMarket.status !== market.status;
-          if (priceChanged) {
+          if (recorded || !prevMarket || prevMarket.status !== market.status) {
             settledOrChangedClaims.push({ claim, market });
           }
         }
@@ -102,7 +97,6 @@ export class PerpetuaIndexer {
     }
 
     this.db.setKv("last_sync_ms", String(Date.now()));
-
     return {
       claimsSynced,
       marketsSynced,

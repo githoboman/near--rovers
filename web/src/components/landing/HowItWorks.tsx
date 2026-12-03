@@ -6,15 +6,15 @@ import { Reveal } from "@/components/Reveal";
 const STEPS = [
   {
     title: "Submit a factual claim",
-    body: "Anyone can propose a falsifiable statement, attach the evidence behind it, and seed its market with NEAR collateral. The claim becomes a page in the encyclopedia.",
+    body: "Anyone can propose a falsifiable statement, attach the evidence behind it, and seed its market with HBAR collateral. The claim becomes a page in the encyclopedia.",
   },
   {
     title: "Let the market price its confidence",
     body: "Traders buy and sell YES and NO shares in a continuous automated market. The YES price is the market's running confidence, and it moves with every trade.",
   },
   {
-    title: "Resolve contested claims with an attested AI jury",
-    body: "When a claim is disputed, a challenger posts a bond to escalate it. NEAR AI Cloud's attested jury reviews the evidence and returns a verdict with an attestation hash recorded against the market.",
+    title: "Resolve contested claims with Gemini AI + Hedera HCS",
+    body: "Autonomous Gemini agents trade mispriced claims under strict guardrails, and when a claim is escalated, a 3-juror Gemini consensus anchors its verdict and audit trail on Hedera Consensus Service (HCS).",
   },
   {
     title: "Settle the market",

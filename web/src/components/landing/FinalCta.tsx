@@ -31,7 +31,7 @@ export function FinalCta() {
       </section>
       <footer className="site-footer">
         <div className="l-wrap">
-          <span>Perpetua · Prediction-market encyclopedia on NEAR</span>
+          <span>Perpetua · Autonomous DeFi prediction-market encyclopedia on Hedera</span>
           <span style={{ display: "flex", gap: 20 }}>
             <Link href="/encyclopedia">Encyclopedia</Link>
             <Link href="/create">Propose Claim</Link>

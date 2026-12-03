@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, Clock, Gavel, Scale, ShieldCheck } from "lucide-react";
-import { formatNear, formatPct } from "@/lib/amm";
+import { formatHbar, formatPct } from "@/lib/amm";
 import { JuryRulingRecord, MarketView, Outcome, PositionView, Verdict } from "@/lib/types";
 import { usePerpetua } from "@/providers/PerpetuaStore";
 
@@ -21,6 +21,7 @@ export function EscalatePanel({ claimId, market, ruling, position, showVotes = t
   const {
     mode,
     config,
+    redeemablePositions,
     executeEscalate,
     executeChallengeRuling,
     runDemoJuryFlow,
@@ -43,11 +44,14 @@ export function EscalatePanel({ claimId, market, ruling, position, showVotes = t
     return () => clearInterval(timer);
   }, [market.status]);
 
-  const bondFormatted = formatNear(config.escalation_bond, 2);
-  const counterBondFormatted = formatNear((BigInt(config.escalation_bond) * 2n).toString(), 2);
+  const bondFormatted = formatHbar(config.escalation_bond, 2);
+  const counterBondFormatted = formatHbar((BigInt(config.escalation_bond) * 2n).toString(), 2);
   const counterSide: Outcome = market.verdict === "True" ? "No" : "Yes";
   const deadlineMs = market.challenge_deadline
-    ? Number(BigInt(market.challenge_deadline) / 1_000_000n)
+    ? (() => {
+        const raw = BigInt(market.challenge_deadline);
+        return raw > 10_000_000_000_000n ? Number(raw / 1_000_000n) : Number(raw) * 1000;
+      })()
     : 0;
   const clockReady = nowMs > 0;
   const remainingSec = clockReady ? Math.max(0, Math.ceil((deadlineMs - nowMs) / 1000)) : null;
@@ -58,7 +62,7 @@ export function EscalatePanel({ claimId, market, ruling, position, showVotes = t
     setMsg(null);
     try {
       await executeEscalate(claimId, side);
-      setMsg(`Claim escalated with ${bondFormatted} Ⓝ bond asserting ${side}.`);
+      setMsg(`Claim escalated with ${bondFormatted} ℏ bond asserting ${side}.`);
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Escalation failed");
     } finally {
@@ -71,7 +75,7 @@ export function EscalatePanel({ claimId, market, ruling, position, showVotes = t
     setMsg(null);
     try {
       await executeChallengeRuling(claimId, counterSide);
-      setMsg(`Counter-challenged ruling asserting ${counterSide} with ${counterBondFormatted} Ⓝ bond.`);
+      setMsg(`Counter-challenged ruling asserting ${counterSide} with ${counterBondFormatted} ℏ bond.`);
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Counter-challenge failed");
     } finally {
@@ -92,12 +96,12 @@ export function EscalatePanel({ claimId, market, ruling, position, showVotes = t
     }
   };
 
-  const handleRedeem = async () => {
+  const handleRedeem = async (epoch: number) => {
     setBusy(true);
     setMsg(null);
     try {
-      await executeRedeem(claimId, market.epoch);
-      setMsg("Winning shares redeemed.");
+      await executeRedeem(claimId, epoch);
+      setMsg(`Winning shares redeemed for Epoch #${epoch}.`);
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Redemption failed");
     } finally {
@@ -107,6 +111,14 @@ export function EscalatePanel({ claimId, market, ruling, position, showVotes = t
 
   const hasPosition =
     position && (BigInt(position.yes_shares) > 0n || BigInt(position.no_shares) > 0n);
+
+  const claimRedeemables = redeemablePositions[claimId] ?? [];
+  const redeemTargets =
+    hasPosition &&
+    market.status === "Settled" &&
+    !claimRedeemables.some((r) => r.epoch === market.epoch)
+      ? [{ epoch: market.epoch, verdict: market.verdict, position: position! }, ...claimRedeemables]
+      : claimRedeemables;
 
   return (
     <section className="panel" style={{ padding: "18px 20px" }}>
@@ -181,8 +193,8 @@ export function EscalatePanel({ claimId, market, ruling, position, showVotes = t
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <p style={{ fontSize: 12.5, color: "var(--muted)", lineHeight: 1.45 }}>
             Dispute current implied confidence ({formatPct(market.yes_price_e6, 1)} YES) by
-            attaching a <strong className="tabular" style={{ color: "var(--ink)" }}>{bondFormatted} Ⓝ</strong> bond.
-            Triggers an attested 3-model TEE jury resolution.
+            attaching a <strong className="tabular" style={{ color: "var(--ink)" }}>{bondFormatted} ℏ</strong> bond.
+            Triggers a 3-juror Gemini AI consensus ruling anchored on Hedera HCS.
           </p>
 
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
@@ -213,7 +225,7 @@ export function EscalatePanel({ claimId, market, ruling, position, showVotes = t
           >
             <AlertTriangle size={13} />
             <span>
-              {busy ? "Escalating on NEAR..." : `Escalate with ${bondFormatted} Ⓝ Bond (${side})`}
+              {busy ? "Escalating on Hedera..." : `Escalate with ${bondFormatted} ℏ Bond (${side})`}
             </span>
           </button>
         </div>
@@ -227,13 +239,13 @@ export function EscalatePanel({ claimId, market, ruling, position, showVotes = t
               {formatPct(market.snap_yes_price_e6 ?? market.yes_price_e6, 1)} YES
             </strong>
             . Challenger asserted <strong>{market.challenger_side}</strong> with{" "}
-            <span className="tabular">{formatNear(market.challenger_bond, 2)} Ⓝ</span> bond.
+            <span className="tabular">{formatHbar(market.challenger_bond, 2)} ℏ</span> bond.
           </p>
 
           {mode === "demo" ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               <span style={{ fontSize: 11.5, fontWeight: 600, color: "var(--muted)" }}>
-                Simulate TEE Jury Consensus Ruling:
+                Simulate Gemini Jury Consensus Ruling:
               </span>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 }}>
                 {(["True", "False", "Unresolved"] as Verdict[]).map((v) => (
@@ -250,7 +262,7 @@ export function EscalatePanel({ claimId, market, ruling, position, showVotes = t
             </div>
           ) : (
             <p style={{ fontSize: 12, color: "var(--muted-light)" }}>
-              Waiting for offchain TEE jury models (DeepSeek V4.1, Qwen 3.6, GLM 5.3) to submit ruling.
+              Waiting for offchain 3-juror Gemini AI consensus to anchor ruling on Hedera HCS.
             </p>
           )}
         </div>
@@ -325,7 +337,7 @@ export function EscalatePanel({ claimId, market, ruling, position, showVotes = t
             >
               <AlertTriangle size={12} />
               <span>
-                Counter-Challenge ({counterSide}) · {counterBondFormatted} Ⓝ (2x Bond)
+                Counter-Challenge ({counterSide}) · {counterBondFormatted} ℏ (2x Bond)
               </span>
             </button>
           )}
@@ -351,7 +363,7 @@ export function EscalatePanel({ claimId, market, ruling, position, showVotes = t
             <CheckCircle2 size={13} />
             <span>
               {busy
-                ? "Settling on NEAR..."
+                ? "Settling on Hedera..."
                 : !clockReady
                 ? "Checking challenge window..."
                 : windowOpen
@@ -376,7 +388,7 @@ export function EscalatePanel({ claimId, market, ruling, position, showVotes = t
         >
           <div style={{ fontSize: 11.5, fontWeight: 600, color: "var(--muted)", display: "flex", alignItems: "center", gap: 5 }}>
             <ShieldCheck size={12} color="var(--yes)" />
-            <span>Attested Jury Votes ({ruling.modelVotes.length} Confidential TEE Models)</span>
+            <span>HCS-Anchored Jury Votes ({ruling.modelVotes.length} Gemini Jurors)</span>
           </div>
           {ruling.modelVotes.map((mv) => {
             const isTrue = mv.verdict === "True";
@@ -414,17 +426,18 @@ export function EscalatePanel({ claimId, market, ruling, position, showVotes = t
         </div>
       )}
 
-      {hasPosition && market.status === "Settled" && (
+      {redeemTargets.map((target) => (
         <button
+          key={target.epoch}
           type="button"
           className="btn btn-yes"
           style={{ width: "100%", marginTop: 12, height: 36 }}
-          onClick={() => void handleRedeem()}
+          onClick={() => void handleRedeem(target.epoch)}
           disabled={busy}
         >
-          Redeem Epoch #{market.epoch} Shares
+          Redeem Epoch #{target.epoch} Payout{target.verdict ? ` (${target.verdict})` : ""}
         </button>
-      )}
+      ))}
 
       {msg && <p style={{ marginTop: 10, fontSize: 12, color: "var(--muted)" }}>{msg}</p>}
     </section>

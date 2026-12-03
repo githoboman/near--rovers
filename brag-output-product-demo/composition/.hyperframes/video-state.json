@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "historyId": "2261a48c-454d-4188-adcf-62918552eadd",
+  "currentRevision": null,
+  "pendingChanges": false,
+  "files": {
+    "assets/sfx/click_003.ogg": {
+      "hash": "2fa929138bc3a0f432696588f66eac94b8f6d463905ec8808c6461ce4b054292",
+      "content": "C:\\Users\\OWNER\\.cache\\hyperframes\\history\\2261a48c-454d-4188-adcf-62918552eadd\\blobs\\2f\\2fa929138bc3a0f432696588f66eac94b8f6d463905ec8808c6461ce4b054292"
+    },
+    "assets/sfx/impactBell_heavy_003.ogg": {
+      "hash": "5572ccdeb3b62373b86fa955355b3a222c36e815f0636ba16165189a21cf2514",
+      "content": "C:\\Users\\OWNER\\.cache\\hyperframes\\history\\2261a48c-454d-4188-adcf-62918552eadd\\blobs\\55\\5572ccdeb3b62373b86fa955355b3a222c36e815f0636ba16165189a21cf2514"
+    },
+    "assets/sfx/impactSoft_medium_004.ogg": {
+      "hash": "b0a4dea90eed47accf50b768beff1166f2f1486fb139e4d025b2427637624bca",
+      "content": "C:\\Users\\OWNER\\.cache\\hyperframes\\history\\2261a48c-454d-4188-adcf-62918552eadd\\blobs\\b0\\b0a4dea90eed47accf50b768beff1166f2f1486fb139e4d025b2427637624bca"
+    },
+    "assets/sfx/switch_007.ogg": {
+      "hash": "eeaf60c2abc7e1b715e2b032401bcbf6b3753b77f96b238f861a034a75515967",
+      "content": "C:\\Users\\OWNER\\.cache\\hyperframes\\history\\2261a48c-454d-4188-adcf-62918552eadd\\blobs\\ee\\eeaf60c2abc7e1b715e2b032401bcbf6b3753b77f96b238f861a034a75515967"
+    },
+    "hyperframes.json": {
+      "hash": "fbc1de2e67136389d224c85bcd3b9cfd9ed344dd72c7ebee8bf4201e26fc5bd5",
+      "content": "C:\\Users\\OWNER\\.cache\\hyperframes\\history\\2261a48c-454d-4188-adcf-62918552eadd\\blobs\\fb\\fbc1de2e67136389d224c85bcd3b9cfd9ed344dd72c7ebee8bf4201e26fc5bd5"
+    },
+    "index.html": {
+      "hash": "7041e5d2014002c37934e2d190e94986341baadf285edf26f0b4bcc622b81092",
+      "content": "C:\\Users\\OWNER\\.cache\\hyperframes\\history\\2261a48c-454d-4188-adcf-62918552eadd\\blobs\\70\\7041e5d2014002c37934e2d190e94986341baadf285edf26f0b4bcc622b81092"
+    },
+    "meta.json": {
+      "hash": "6cc0bba26c0f72496066ae8ec13a8883fcebf3a19fd47410f7cc096b7214c1be",
+      "content": "C:\\Users\\OWNER\\.cache\\hyperframes\\history\\2261a48c-454d-4188-adcf-62918552eadd\\blobs\\6c\\6cc0bba26c0f72496066ae8ec13a8883fcebf3a19fd47410f7cc096b7214c1be"
+    },
+    "assets/music/happy-beats-business-moves-vol-10-by-ende-dot-app.mp3": {
+      "hash": "f9912f2c962ada1e579f5ccc5a7d854d67e5e81ee96a7dd8c885a8480ae58d09",
+      "content": "C:\\Users\\OWNER\\.cache\\hyperframes\\history\\2261a48c-454d-4188-adcf-62918552eadd\\blobs\\f9\\f9912f2c962ada1e579f5ccc5a7d854d67e5e81ee96a7dd8c885a8480ae58d09"
+    }
+  },
+  "revisions": {},
+  "checks": {
+    "latest": {
+      "revision": null,
+      "id": "cdfc0998-664f-43c6-ae77-47092f56a8e8"
+    },
+    "revisions": {},
+    "unversioned": [
+      {
+        "id": "cdfc0998-664f-43c6-ae77-47092f56a8e8",
+        "scope": "project",
+        "report": "C:\\Users\\OWNER\\Desktop\\near- rovers\\brag-output-product-demo\\composition\\.hyperframes\\artifacts\\checks\\cdfc0998-664f-43c6-ae77-47092f56a8e8.json",
+        "metadata": {
+          "ok": false,
+          "browserSkipped": false,
+          "options": {
+            "samples": 9,
+            "atTransitions": false,
+            "maxIssues": 80,
+            "collapseStatic": true,
+            "tolerance": 2,
+            "timeout": 45000,
+            "cache": true,
+            "contrast": true,
+            "craft": true,
+            "strict": false,
+            "snapshots": false,
+            "browserGpuMode": "auto",
+            "includeUnmounted": false
+          }
+        },
+        "createdAt": 1794600075205,
+        "contentHash": "d889bc7a4f810ed6eb5955da553c9a0635a0c090d43eba949c916973b85b37e1",
+        "revision": null,
+        "inputFingerprint": "6ae551883a65e7c202529b30fd9f2192fd2288475fe1336157bc2ba0ea396bba",
+        "inputScope": "local-project-files",
+        "attribution": "inputs-changed"
+      }
+    ]
+  },
+  "snapshots": {
+    "latest": null,
+    "revisions": {},
+    "unversioned": []
+  }
+}

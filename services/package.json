@@ -1,26 +1,25 @@
 {
-  "name": "perpetua-services",
-  "version": "0.1.0",
+  "name": "perpetua-hedera-services",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "node src/index.ts",
+    "start": "node src/index.ts",
     "indexer": "node src/run-indexer.ts",
     "jury": "node src/run-jury.ts",
+    "agents": "node src/run-agents.ts",
     "seed": "node src/scripts/seed-claims.ts",
-    "wallet:new": "node src/scripts/wallet-setup.ts",
-    "deploy:testnet": "node src/scripts/deploy-testnet.ts",
-    "demo:move": "node src/scripts/demo-price-mover.ts",
-    "e2e:testnet": "node src/scripts/e2e-testnet.ts",
+    "hcs:topic": "node src/scripts/create-hcs-topic.ts",
     "test": "node --test tests/*.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "near-api-js": "^7.4.0"
+    "@hashgraph/sdk": "^2.60.0",
+    "viem": "^2.23.6"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
     "typescript": "^5.8.0"
   }
 }
-

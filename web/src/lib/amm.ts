@@ -4,7 +4,7 @@ export const BPS_DENOMINATOR = 10_000n;
 export const PRICE_SCALE = 1_000_000n;
 export const MAX_FEE_BPS = 1_000n;
 export const MIN_RESERVE = 1_000_000n;
-export const YOCTO_PER_NEAR = 1_000_000_000_000_000_000_000_000n;
+export const WEI_PER_HBAR = 1_000_000_000_000_000_000n; // 10^18 weibars per HBAR
 
 export function priceE6(yesReserve: bigint, noReserve: bigint): { yes: number; no: number } {
   const total = yesReserve + noReserve;
@@ -55,7 +55,7 @@ export interface SellQuoteTs {
   postNoPriceE6: number;
 }
 
-/** Exact bigint mirror of `contract/src/amm.rs::quote_buy`. */
+/** Exact bigint mirror of `PerpetuaMarket.sol::quoteBuy`. */
 export function quoteBuy(
   yesReserve: bigint,
   noReserve: bigint,
@@ -101,7 +101,7 @@ export function quoteBuy(
   };
 }
 
-/** Exact bigint mirror of `contract/src/amm.rs::quote_sell`. */
+/** Exact bigint mirror of `PerpetuaMarket.sol::quoteSell`. */
 export function quoteSell(
   yesReserve: bigint,
   noReserve: bigint,
@@ -147,24 +147,22 @@ export function quoteSell(
   };
 }
 
-export function formatNear(yocto: string | bigint, decimals = 3): string {
-  const v = typeof yocto === "string" ? BigInt(yocto || "0") : yocto;
-  const whole = v / YOCTO_PER_NEAR;
-  const rem = v % YOCTO_PER_NEAR;
-  const fracStr = rem.toString().padStart(24, "0").slice(0, decimals);
-  if (decimals === 0) return whole.toString();
-  return `${whole.toString()}.${fracStr}`;
+export function formatHbar(wei: string | bigint, decimals = 3): string {
+  const val = typeof wei === "bigint" ? wei : BigInt(wei || "0");
+  const whole = val / WEI_PER_HBAR;
+  const rem = val % WEI_PER_HBAR;
+  const fracStr = rem.toString().padStart(18, "0").slice(0, decimals);
+  return decimals > 0 ? `${whole.toString()}.${fracStr}` : whole.toString();
 }
 
-export function parseNearToYocto(input: string): bigint {
-  const clean = input.trim();
-  if (!clean || !/^\d+(\.\d+)?$/.test(clean)) return 0n;
-  const [intPart, fracPart = ""] = clean.split(".");
-  const paddedFrac = fracPart.slice(0, 24).padEnd(24, "0");
-  return BigInt(intPart) * YOCTO_PER_NEAR + BigInt(paddedFrac);
+export function parseHbarToWei(input: string): bigint {
+  const cleaned = input.trim();
+  if (!cleaned || !/^\d+(\.\d+)?$/.test(cleaned)) return 0n;
+  const [intPart, fracPart = ""] = cleaned.split(".");
+  const paddedFrac = (fracPart + "0".repeat(18)).slice(0, 18);
+  return BigInt(intPart) * WEI_PER_HBAR + BigInt(paddedFrac);
 }
 
-export function formatPct(priceE6Val: number, decimals = 1): string {
-  return `${(priceE6Val / 10_000).toFixed(decimals)}%`;
+export function formatPct(e6: number, decimals = 1): string {
+  return `${(e6 / 10_000).toFixed(decimals)}%`;
 }
-

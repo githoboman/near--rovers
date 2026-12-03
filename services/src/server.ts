@@ -1,7 +1,7 @@
 import http, { type IncomingMessage, type ServerResponse } from "node:http";
+import type { AutonomousAgentService } from "./agents/index.ts";
 import type { PerpetuaServiceConfig } from "./config.ts";
 import type { PerpetuaDatabase } from "./db/index.ts";
-import { OneClickIntentsClient } from "./intents/oneClick.ts";
 import type { PerpetuaOrchestrator } from "./orchestrator.ts";
 import type { ClaimView, ContractConfigView } from "./types.ts";
 
@@ -16,7 +16,7 @@ function sendJson(
     "Content-Type": "application/json; charset=utf-8",
     "Access-Control-Allow-Origin": corsOrigin,
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
   });
   res.end(body);
 }
@@ -49,6 +49,7 @@ function buildFrontendBundle(db: PerpetuaDatabase, claim: ClaimView) {
       : market.yes_price_e6 <= 350_000
         ? "low"
         : "contested";
+
   const article = page
     ? {
         claimId: page.claim_id,
@@ -67,15 +68,15 @@ function buildFrontendBundle(db: PerpetuaDatabase, claim: ClaimView) {
         claimId: claim.id,
         epoch: market.epoch,
         title: claim.text,
-        summary: `On-chain market implies ${yesPct}% YES confidence (${market.status}).`,
+        summary: `On-chain Hedera market implies ${yesPct}% YES confidence (${market.status}).`,
         sentences: [
           {
-            text: `Epoch ${market.epoch} market pricing (${yesPct}% YES) is synced from NEAR and awaiting offchain article synthesis.`,
+            text: `Epoch ${market.epoch} market pricing (${yesPct}% YES) is synced from Hedera EVM and awaiting Gemini article synthesis.`,
             confidenceE6: market.yes_price_e6,
             band,
           },
         ],
-        markdown: `Epoch ${market.epoch} market pricing (${yesPct}% YES) is synced from NEAR and awaiting offchain article synthesis.`,
+        markdown: `Epoch ${market.epoch} market pricing (${yesPct}% YES) is synced from Hedera EVM.`,
         model: "pending-generation",
         promptHash: "",
         snapshotPriceE6: market.yes_price_e6,
@@ -90,39 +91,35 @@ function buildFrontendBundle(db: PerpetuaDatabase, claim: ClaimView) {
         epoch: jury.epoch,
         finalVerdict: jury.verdict,
         attestationHash: jury.attestation_hash,
+        hcsTopicId: jury.hcs_topic_id ?? undefined,
+        hcsSequenceNumber: jury.hcs_sequence_number ?? undefined,
         modelVotes: jury.votes.map((v) => ({
-          model: v.model,
+          model: `${v.persona} (${v.model})`,
           verdict: v.vote === "Abstain" ? ("Unresolved" as const) : v.vote,
           confidence: v.confidence,
           rationale: v.reasoning,
-          signatureKind:
-            v.signatureKind === "provider_tee" || v.signatureKind === "gateway"
-              ? v.signatureKind
-              : undefined,
-          signingAddress: v.signingAddress ?? undefined,
         })),
         createdAtMs: jury.created_at,
       }
     : null;
 
-  return {
-    claim,
-    market,
-    history,
-    article,
-    ruling,
-  };
+  return { claim, market, history, article, ruling };
 }
 
 export function createPerpetuaServer(opts: {
   config: PerpetuaServiceConfig;
   db: PerpetuaDatabase;
   orchestrator?: PerpetuaOrchestrator;
+  agents?: AutonomousAgentService;
 }): http.Server {
-  const { config, db, orchestrator } = opts;
-  const oneClick = new OneClickIntentsClient(config);
+  const { config, db, orchestrator, agents } = opts;
   let lastManualSyncMs = 0;
   const SYNC_COOLDOWN_MS = 3000;
+
+  const isAuthorized = (req: IncomingMessage): boolean => {
+    if (!config.adminApiToken) return true;
+    return (req.headers.authorization || "") === `Bearer ${config.adminApiToken}`;
+  };
 
   return http.createServer(async (req, res) => {
     if (req.method === "OPTIONS") {
@@ -146,13 +143,16 @@ export function createPerpetuaServer(opts: {
           {
             ok: true,
             networkId: config.networkId,
-            contractId: config.contractId || null,
-            resolverConfigured: Boolean(
-              config.resolverAccountId && config.resolverPrivateKey,
-            ),
-            nearAiConfigured: Boolean(config.nearAiApiKey),
-            juryModels: config.juryModels,
+            chainId: config.chainId,
+            contractAddress: config.contractAddress || null,
+            hcsTopicId: config.hcsTopicId || null,
+            resolverConfigured: Boolean(config.resolverPrivateKey),
+            agentConfigured: Boolean(config.agentPrivateKey),
+            geminiConfigured: Boolean(config.geminiApiKey),
+            agentModel: config.agentModel,
+            juryModel: config.juryModel,
             pageModel: config.pageModel,
+            guardrails: config.guardrails,
             lastSyncMs: Number(db.getKv("last_sync_ms") || 0),
           },
           config.corsOrigin,
@@ -169,7 +169,6 @@ export function createPerpetuaServer(opts: {
           .listClaims()
           .map((claim) => buildFrontendBundle(db, claim))
           .filter((b): b is NonNullable<typeof b> => b !== null);
-
         sendJson(
           res,
           200,
@@ -201,21 +200,13 @@ export function createPerpetuaServer(opts: {
 
       const syncMatch = pathname.match(/^\/api\/claims\/(\d+)\/sync$/);
       if (req.method === "POST" && syncMatch) {
-        if (config.adminApiToken) {
-          const authHeader = req.headers.authorization || "";
-          if (authHeader !== `Bearer ${config.adminApiToken}`) {
-            sendJson(res, 401, { error: "Unauthorized" }, config.corsOrigin);
-            return;
-          }
+        if (!isAuthorized(req)) {
+          sendJson(res, 401, { error: "Unauthorized" }, config.corsOrigin);
+          return;
         }
         const now = Date.now();
         if (now - lastManualSyncMs < SYNC_COOLDOWN_MS) {
-          sendJson(
-            res,
-            429,
-            { error: "Sync cooldown active; try again in a few seconds" },
-            config.corsOrigin,
-          );
+          sendJson(res, 429, { error: "Sync cooldown active" }, config.corsOrigin);
           return;
         }
         lastManualSyncMs = now;
@@ -229,47 +220,84 @@ export function createPerpetuaServer(opts: {
         return;
       }
 
-      if (req.method === "GET" && pathname === "/api/intents/tokens") {
-        const result = await oneClick.listTokens();
-        sendJson(res, 200, result, config.corsOrigin);
+      // ---- Autonomous DeFi Agents Endpoints ----
+
+      if (req.method === "GET" && pathname === "/api/agents/status") {
+        const profiles = agents ? agents.getProfiles() : [];
+        const agentsWithSpend = profiles.map((p) => ({
+          ...p,
+          spent24hHbar: Number(db.getAgentSpendLast24h(p.id).toFixed(4)),
+          dailyLimitHbar: config.guardrails.dailyLimitHbar,
+          maxTradeHbar: config.guardrails.maxTradeHbar,
+          humanApprovalThresholdHbar: config.guardrails.humanApprovalThresholdHbar,
+        }));
+        sendJson(
+          res,
+          200,
+          {
+            networkId: config.networkId,
+            hcsTopicId: config.hcsTopicId || null,
+            guardrails: config.guardrails,
+            agents: agentsWithSpend,
+          },
+          config.corsOrigin,
+        );
         return;
       }
 
-      if (req.method === "POST" && pathname === "/api/intents/quote") {
-        const body = await readJsonBody(req);
-        if (
-          typeof body.originAsset !== "string" ||
-          typeof body.amount !== "string" ||
-          typeof body.recipient !== "string" ||
-          typeof body.refundTo !== "string"
-        ) {
-          sendJson(
-            res,
-            400,
-            {
-              error:
-                "Required fields: originAsset, amount, recipient, refundTo",
-            },
-            config.corsOrigin,
-          );
+      if (req.method === "GET" && pathname === "/api/agents/decisions") {
+        const limit = Number(url.searchParams.get("limit") || 40);
+        const decisions = db.listAgentDecisions(
+          Number.isFinite(limit) && limit > 0 ? Math.min(limit, 100) : 40,
+        );
+        sendJson(res, 200, { decisions }, config.corsOrigin);
+        return;
+      }
+
+      if (req.method === "POST" && pathname === "/api/agents/run") {
+        if (!isAuthorized(req)) {
+          sendJson(res, 401, { error: "Unauthorized" }, config.corsOrigin);
           return;
         }
-        const quote = await oneClick.previewQuote({
-          originAsset: body.originAsset,
-          destinationAsset:
-            typeof body.destinationAsset === "string"
-              ? body.destinationAsset
-              : undefined,
-          amount: body.amount,
-          recipient: body.recipient,
-          refundTo: body.refundTo,
-          slippageTolerance:
-            typeof body.slippageTolerance === "number"
-              ? body.slippageTolerance
-              : undefined,
-          dry: typeof body.dry === "boolean" ? body.dry : undefined,
-        });
-        sendJson(res, 200, quote, config.corsOrigin);
+        if (!agents) {
+          sendJson(res, 503, { error: "Agent engine unavailable" }, config.corsOrigin);
+          return;
+        }
+        const body: Record<string, unknown> = await readJsonBody(req).catch(
+          () => ({} as Record<string, unknown>),
+        );
+        const claimId =
+          typeof body.claimId === "number" ? body.claimId : undefined;
+        const maxClaims =
+          typeof body.maxClaims === "number" ? body.maxClaims : 3;
+        const decisions = await agents.runAgentCycle({ claimId, maxClaims });
+        sendJson(res, 200, { decisions, count: decisions.length }, config.corsOrigin);
+        return;
+      }
+
+      if (req.method === "GET" && pathname === "/api/agents/approvals") {
+        const approvals = db.listPendingApprovals();
+        sendJson(res, 200, { approvals }, config.corsOrigin);
+        return;
+      }
+
+      const approveMatch = pathname.match(/^\/api\/agents\/approvals\/(\d+)\/(approve|reject)$/);
+      if (req.method === "POST" && approveMatch) {
+        if (!isAuthorized(req)) {
+          sendJson(res, 401, { error: "Unauthorized" }, config.corsOrigin);
+          return;
+        }
+        if (!agents) {
+          sendJson(res, 503, { error: "Agent engine unavailable" }, config.corsOrigin);
+          return;
+        }
+        const id = Number(approveMatch[1]);
+        const action = approveMatch[2];
+        const updated =
+          action === "approve"
+            ? await agents.approvePending(id)
+            : await agents.rejectPending(id);
+        sendJson(res, 200, { approval: updated }, config.corsOrigin);
         return;
       }
 

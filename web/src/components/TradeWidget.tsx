@@ -3,9 +3,9 @@
 import React, { useMemo, useState } from "react";
 import { ArrowRight, Play, Zap } from "lucide-react";
 import {
-  formatNear,
+  formatHbar,
   formatPct,
-  parseNearToYocto,
+  parseHbarToWei,
   quoteBuy,
   quoteSell,
 } from "@/lib/amm";
@@ -33,7 +33,7 @@ export function TradeWidget({ claimId, market, position }: TradeWidgetProps) {
   const preview = useMemo(() => {
     const yesRes = BigInt(market.yes_reserve);
     const noRes = BigInt(market.no_reserve);
-    const rawAmount = parseNearToYocto(amountInput);
+    const rawAmount = parseHbarToWei(amountInput);
     if (rawAmount <= 0n) return null;
     if (action === "buy") {
       return { kind: "buy" as const, quote: quoteBuy(yesRes, noRes, rawAmount, outcome, market.fee_bps) };
@@ -50,8 +50,8 @@ export function TradeWidget({ claimId, market, position }: TradeWidgetProps) {
         await executeBuy(claimId, outcome, amountInput);
         setFeedback(`Success: Bought ${outcome} position.`);
       } else {
-        const sharesYocto = parseNearToYocto(amountInput).toString();
-        await executeSell(claimId, outcome, sharesYocto);
+        const sharesWei = parseHbarToWei(amountInput).toString();
+        await executeSell(claimId, outcome, sharesWei);
         setFeedback(`Success: Sold ${outcome} shares.`);
       }
     } catch (err) {
@@ -61,12 +61,12 @@ export function TradeWidget({ claimId, market, position }: TradeWidgetProps) {
     }
   };
 
-  const runDemoMove = async (targetOutcome: Outcome, nearSize: string) => {
+  const runDemoMove = async (targetOutcome: Outcome, hbarSize: string) => {
     setSubmitting(true);
     setFeedback(null);
     try {
-      await executeBuy(claimId, targetOutcome, nearSize);
-      setFeedback(`Price moved: Executed ${nearSize} Ⓝ ${targetOutcome} trade.`);
+      await executeBuy(claimId, targetOutcome, hbarSize);
+      setFeedback(`Price moved: Executed ${hbarSize} ℏ ${targetOutcome} trade.`);
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : "Demo move failed");
     } finally {
@@ -74,8 +74,8 @@ export function TradeWidget({ claimId, market, position }: TradeWidgetProps) {
     }
   };
 
-  const heldYes = position ? formatNear(position.yes_shares, 3) : "0.000";
-  const heldNo = position ? formatNear(position.no_shares, 3) : "0.000";
+  const heldYes = position ? formatHbar(position.yes_shares, 3) : "0.000";
+  const heldNo = position ? formatHbar(position.no_shares, 3) : "0.000";
 
   return (
     <section className="panel" style={{ padding: "18px 20px" }}>
@@ -168,10 +168,10 @@ export function TradeWidget({ claimId, market, position }: TradeWidgetProps) {
               htmlFor="trade-amount"
               style={{ fontSize: 12, fontWeight: 500, color: "var(--muted)" }}
             >
-              {action === "buy" ? "Collateral Deposit (NEAR)" : `${outcome} Shares to Redeem`}
+              {action === "buy" ? "Collateral Deposit (HBAR)" : `${outcome} Shares to Sell`}
             </label>
             <span className="tabular" style={{ fontSize: 11.5, color: "var(--muted-light)" }}>
-              Bal: {action === "buy" ? "NEAR native" : outcome === "Yes" ? heldYes : heldNo}
+              Bal: {action === "buy" ? "HBAR native" : outcome === "Yes" ? heldYes : heldNo}
             </span>
           </div>
 
@@ -198,7 +198,7 @@ export function TradeWidget({ claimId, market, position }: TradeWidgetProps) {
                 onClick={() => setAmountInput(amt)}
                 disabled={!isOpen || submitting}
               >
-                +{amt}Ⓝ
+                +{amt}ℏ
               </button>
             ))}
           </div>
@@ -224,8 +224,8 @@ export function TradeWidget({ claimId, market, position }: TradeWidgetProps) {
               </span>
               <span className="tabular" style={{ fontWeight: 600, color: "var(--ink)" }}>
                 {preview.kind === "buy"
-                  ? `${formatNear(preview.quote.sharesOut, 3)} sh`
-                  : `${formatNear(preview.quote.netCollateral, 4)} Ⓝ`}
+                  ? `${formatHbar(preview.quote.sharesOut, 3)} sh`
+                  : `${formatHbar(preview.quote.netCollateral, 4)} ℏ`}
               </span>
             </div>
             <div style={{ display: "flex", justifyContent: "space-between" }}>
@@ -252,7 +252,7 @@ export function TradeWidget({ claimId, market, position }: TradeWidgetProps) {
             {!isOpen
               ? `Trading Closed (${market.status})`
               : submitting
-              ? "Executing on NEAR..."
+              ? "Executing on Hedera..."
               : `${action === "buy" ? "Buy" : "Sell"} ${outcome}`}
           </span>
         </button>
@@ -307,7 +307,7 @@ export function TradeWidget({ claimId, market, position }: TradeWidgetProps) {
               onClick={() => void runDemoMove("Yes", "5")}
               style={{ color: "var(--yes)", borderColor: "var(--yes-border)" }}
             >
-              +5 Ⓝ YES ↑
+              +5 ℏ YES ↑
             </button>
             <button
               type="button"
@@ -316,7 +316,7 @@ export function TradeWidget({ claimId, market, position }: TradeWidgetProps) {
               onClick={() => void runDemoMove("No", "5")}
               style={{ color: "var(--no)", borderColor: "var(--no-border)" }}
             >
-              +5 Ⓝ NO ↓
+              +5 ℏ NO ↓
             </button>
           </div>
         </div>

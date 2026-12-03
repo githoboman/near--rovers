@@ -1,6 +1,6 @@
 {
-  "name": "perpetua-web",
-  "version": "0.1.0",
+  "name": "perpetua-hedera-web",
+  "version": "1.0.0",
   "private": true,
   "scripts": {
     "dev": "next dev --port 3000",
@@ -10,12 +10,11 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@hot-labs/near-connect": "^0.12.0",
     "lucide-react": "^1.71.0",
-    "near-api-js": "^7.4.0",
     "next": "^16.4.6",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "viem": "^2.23.6"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
@@ -24,4 +23,3 @@
     "typescript": "^5.8.0"
   }
 }
-

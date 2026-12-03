@@ -3,8 +3,8 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Plus, Search, X } from "lucide-react";
-import { formatNear, formatPct } from "@/lib/amm";
-import { CONTRACT_ID, NETWORK_LABEL } from "@/lib/near";
+import { formatHbar, formatPct } from "@/lib/amm";
+import { CONTRACT_ADDRESS, NETWORK_LABEL } from "@/lib/hedera";
 import { categoryLabel, CATEGORY_LABELS } from "@/lib/format";
 import { confidenceBand } from "@/lib/seedClaims";
 import { useAnimatedNumber } from "@/hooks/useAnimatedNumber";
@@ -102,10 +102,10 @@ export default function EncyclopediaPage() {
   };
 
   const sourceTone = lastError ? "error" : mode === "live" ? "live" : "demo";
-  const contractShort = CONTRACT_ID
-    ? CONTRACT_ID.length > 26
-      ? `${CONTRACT_ID.slice(0, 12)}…${CONTRACT_ID.slice(-10)}`
-      : CONTRACT_ID
+  const contractShort = CONTRACT_ADDRESS
+    ? CONTRACT_ADDRESS.length > 26
+      ? `${CONTRACT_ADDRESS.slice(0, 10)}…${CONTRACT_ADDRESS.slice(-8)}`
+      : CONTRACT_ADDRESS
     : null;
 
   return (
@@ -114,13 +114,13 @@ export default function EncyclopediaPage() {
         <div style={{ minWidth: 0 }}>
           <h1 className="terminal-title">Claim Registry</h1>
           <p className="terminal-sub">
-            Continuous binary prediction markets pricing factual Web3 claims, with optimistic NEAR AI Cloud jury
-            resolution.
+            Continuous binary prediction markets on Hedera pricing factual Web3 claims, traded by
+            autonomous Gemini DeFi agents with HCS decision audit trails.
           </p>
           <div className="status-strip" role="status">
             <span>
               <span className="status-dot" data-tone={sourceTone} data-pulse={loading ? "true" : "false"} />
-              {mode === "demo" ? "Demo Ledger · seeded data" : `Live · NEAR ${NETWORK_LABEL}`}
+              {mode === "demo" ? "Demo Ledger · seeded data" : `Live · ${NETWORK_LABEL}`}
             </span>
             {mode === "live" && contractShort && <span className="tabular">{contractShort}</span>}
             <span className="tabular">{loading ? "Syncing…" : `${bundles.length} claims loaded`}</span>
@@ -171,7 +171,7 @@ export default function EncyclopediaPage() {
         <div className="kpi-cell">
           <div className="kpi-label">Pooled Collateral</div>
           <div className="kpi-value tabular">
-            {formatNear(stats.totalVault, 2)} <span style={{ fontSize: 13, color: "var(--muted)" }}>Ⓝ</span>
+            {formatHbar(stats.totalVault, 2)} <span style={{ fontSize: 13, color: "var(--muted)" }}>ℏ</span>
           </div>
           <div className="kpi-sub">Across all vaults</div>
         </div>
@@ -303,7 +303,7 @@ export default function EncyclopediaPage() {
                 <tr>
                   <td colSpan={6} style={{ padding: 48, textAlign: "center", color: "var(--muted)" }}>
                     {bundles.length === 0
-                      ? `No claims found on ${mode === "live" ? "the NEAR network" : "the ledger"}.`
+                      ? `No claims found on ${mode === "live" ? "Hedera" : "the ledger"}.`
                       : "No claims match the selected criteria."}
                   </td>
                 </tr>
@@ -345,7 +345,7 @@ export default function EncyclopediaPage() {
                         #{b.market.epoch}
                       </td>
                       <td className="num tabular" data-label="Pool" style={{ whiteSpace: "nowrap" }}>
-                        {formatNear(b.market.collateral_vault, 2)} Ⓝ
+                        {formatHbar(b.market.collateral_vault, 2)} ℏ
                       </td>
                       <td className="num c-conf" style={{ whiteSpace: "nowrap" }}>
                         <div style={{ display: "inline-flex", alignItems: "center", gap: 10, width: "100%", justifyContent: "flex-end" }}>

@@ -3,7 +3,7 @@
 import React, { useMemo } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { formatNear, formatPct } from "@/lib/amm";
+import { formatHbar, formatPct } from "@/lib/amm";
 import { categoryLabel } from "@/lib/format";
 import { useAnimatedNumber } from "@/hooks/useAnimatedNumber";
 import { usePerpetua } from "@/providers/PerpetuaStore";
@@ -30,7 +30,7 @@ function Row({ b, index }: { b: ClaimBundle; index: number }) {
             <span>{categoryLabel(b.claim.category)}</span>
             <StatusBadge status={b.market.status} />
             <span className="tabular">
-              {formatNear(b.market.collateral_vault, 2)} Ⓝ pooled · epoch #{b.market.epoch}
+              {formatHbar(b.market.collateral_vault, 2)} ℏ pooled · epoch #{b.market.epoch}
             </span>
           </div>
         </div>

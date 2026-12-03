@@ -1,81 +1,76 @@
-import { NearAiCloudClient } from "./ai/nearAiClient.ts";
+import { AutonomousAgentService } from "./agents/index.ts";
+import { GeminiClient } from "./ai/geminiClient.ts";
 import { loadConfig } from "./config.ts";
 import { PerpetuaDatabase } from "./db/index.ts";
 import { PageGeneratorService } from "./generator/index.ts";
+import { PerpetuaHederaClient } from "./hedera/client.ts";
+import { HcsAuditService } from "./hedera/hcsAudit.ts";
 import { PerpetuaIndexer } from "./indexer/index.ts";
 import { JuryService } from "./jury/index.ts";
-import { PerpetuaNearClient } from "./near/client.ts";
 import { PerpetuaOrchestrator } from "./orchestrator.ts";
 import { createPerpetuaServer } from "./server.ts";
 
 async function main(): Promise<void> {
   const config = loadConfig();
   const db = new PerpetuaDatabase(config.dbPath);
-  const nearClient = new PerpetuaNearClient(config);
-  const aiClient = new NearAiCloudClient({
-    baseUrl: config.nearAiBaseUrl,
-    apiKey: config.nearAiApiKey,
+  const hederaClient = new PerpetuaHederaClient(config);
+  const geminiClient = new GeminiClient({
+    apiKey: config.geminiApiKey,
+    baseUrl: config.geminiBaseUrl,
   });
-
-  const indexer = new PerpetuaIndexer(config, db, nearClient);
-  const jury = new JuryService(config, db, nearClient, aiClient);
-  const generator = new PageGeneratorService(config, db, nearClient, aiClient);
+  const hcsAudit = new HcsAuditService(config);
+  const indexer = new PerpetuaIndexer(config, db, hederaClient);
+  const jury = new JuryService(config, db, hederaClient, geminiClient, hcsAudit);
+  const generator = new PageGeneratorService(config, db, hederaClient, geminiClient);
+  const agents = new AutonomousAgentService(
+    config,
+    db,
+    hederaClient,
+    geminiClient,
+    hcsAudit,
+  );
   const orchestrator = new PerpetuaOrchestrator({
     config,
     db,
     indexer,
     jury,
     generator,
+    agents,
   });
 
-  const server = createPerpetuaServer({ config, db, orchestrator });
+  const server = createPerpetuaServer({ config, db, orchestrator, agents });
   server.listen(config.port, () => {
     console.log(
-      `[perpetua-services] HTTP API listening on http://localhost:${config.port} (contract=${config.contractId || "UNCONFIGURED"}, rpc=${config.nearRpcUrl})`,
+      `[perpetua-hedera] API listening on http://localhost:${config.port} (network=${config.networkId}, contract=${config.contractAddress || "unset"}, hcs=${config.hcsTopicId || "local"})`,
     );
   });
 
-  let inFlight = false;
-  const run = async (trigger: string) => {
-    if (inFlight || !nearClient.isConfigured()) return;
-    inFlight = true;
+  let running = false;
+  const tick = async () => {
+    if (running) return;
+    running = true;
     try {
-      const result = await orchestrator.runCycle(trigger);
-      if (
-        result.sync.pricePointsRecorded > 0 ||
-        result.rulingsProcessed > 0 ||
-        result.pagesGenerated > 0
-      ) {
-        console.log(
-          `[perpetua-services] cycle(${trigger}): claims=${result.sync.claimsSynced}, pricePoints=${result.sync.pricePointsRecorded}, rulings=${result.rulingsProcessed}, pages=${result.pagesGenerated}`,
-        );
-      }
+      await orchestrator.runCycle("poll");
     } catch (err) {
-      console.error("[perpetua-services] cycle error:", err);
+      console.error("[perpetua-hedera] poll cycle error:", err);
     } finally {
-      inFlight = false;
+      running = false;
     }
   };
 
-  await run("startup");
-  const timer = setInterval(() => {
-    void run("poll");
-  }, config.pollIntervalMs);
+  void tick();
+  const timer = setInterval(() => void tick(), config.pollIntervalMs);
 
-  const shutdown = () => {
+  process.on("SIGINT", () => {
     clearInterval(timer);
-    server.close(() => {
-      db.close();
-      process.exit(0);
-    });
-  };
-
-  process.on("SIGINT", shutdown);
-  process.on("SIGTERM", shutdown);
+    server.close();
+    hcsAudit.close();
+    db.close();
+    process.exit(0);
+  });
 }
 
 main().catch((err) => {
-  console.error("[perpetua-services] fatal:", err);
+  console.error("[perpetua-hedera] fatal:", err);
   process.exit(1);
 });
-

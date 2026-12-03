@@ -1,40 +1,38 @@
-import { NearAiCloudClient } from "./ai/nearAiClient.ts";
+import { GeminiClient } from "./ai/geminiClient.ts";
 import { loadConfig } from "./config.ts";
 import { PerpetuaDatabase } from "./db/index.ts";
+import { PerpetuaHederaClient } from "./hedera/client.ts";
+import { HcsAuditService } from "./hedera/hcsAudit.ts";
 import { PerpetuaIndexer } from "./indexer/index.ts";
 import { JuryService } from "./jury/index.ts";
-import { PerpetuaNearClient } from "./near/client.ts";
 
 async function main(): Promise<void> {
   const config = loadConfig();
-  if (!config.contractId) {
-    throw new Error("CONTRACT_ID is required to run jury runner");
-  }
   const db = new PerpetuaDatabase(config.dbPath);
-  const nearClient = new PerpetuaNearClient(config);
-  const aiClient = new NearAiCloudClient({
-    baseUrl: config.nearAiBaseUrl,
-    apiKey: config.nearAiApiKey,
+  const hederaClient = new PerpetuaHederaClient(config);
+  const geminiClient = new GeminiClient({
+    apiKey: config.geminiApiKey,
+    baseUrl: config.geminiBaseUrl,
   });
-  const indexer = new PerpetuaIndexer(config, db, nearClient);
-  const jury = new JuryService(config, db, nearClient, aiClient);
+  const hcsAudit = new HcsAuditService(config);
+  const indexer = new PerpetuaIndexer(config, db, hederaClient);
+  const jury = new JuryService(config, db, hederaClient, geminiClient, hcsAudit);
 
-  const summary = await indexer.syncOnce("jury-cli");
-  console.log(
-    `[jury] found ${summary.escalatedMarkets.length} escalated market(s)`,
-  );
-
-  for (const { claim, market } of summary.escalatedMarkets) {
-    const ruling = await jury.resolveEscalatedClaim(claim, market);
-    console.log(
-      `[jury] claim #${claim.id} epoch ${market.epoch} -> verdict=${ruling.verdict} (${ruling.supermajority_count}/${ruling.total_models}), attestationHash=${ruling.attestation_hash}, tx=${ruling.submitted_tx_hash ?? "not-submitted"}`,
-    );
+  try {
+    const sync = await indexer.syncOnce("cli-jury");
+    for (const { claim, market } of sync.escalatedMarkets) {
+      const ruling = await jury.resolveEscalatedClaim(claim, market);
+      console.log(
+        `[jury] claim=#${claim.id} epoch=${market.epoch} verdict=${ruling.verdict} hcs=${ruling.hcs_topic_id ?? "local"}:${ruling.hcs_sequence_number ?? "-"} tx=${ruling.submitted_tx_hash ?? "-"}`,
+      );
+    }
+  } finally {
+    hcsAudit.close();
+    db.close();
   }
-
-  db.close();
 }
 
 main().catch((err) => {
-  console.error("[jury] fatal:", err);
+  console.error("[jury] failed:", err);
   process.exit(1);
 });

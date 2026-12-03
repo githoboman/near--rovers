@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type {
+  AgentDecisionRecord,
   AnnotatedSentence,
   ClaimView,
   GeneratedPageRecord,
@@ -9,6 +10,7 @@ import type {
   JuryRulingRecord,
   MarketView,
   Outcome,
+  PendingApprovalRecord,
   PriceHistoryPoint,
   Verdict,
 } from "../types.ts";
@@ -110,34 +112,27 @@ export class PerpetuaDatabase {
         evidence_hash TEXT NOT NULL,
         attestation_bundle_json TEXT NOT NULL,
         attestation_hash TEXT NOT NULL,
+        hcs_topic_id TEXT,
+        hcs_sequence_number TEXT,
         submitted_tx_hash TEXT,
         mode TEXT NOT NULL,
         created_at INTEGER NOT NULL
       );
 
-      DROP INDEX IF EXISTS idx_jury_rulings_claim_epoch;
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_jury_rulings_claim_epoch_round
+        ON jury_rulings (claim_id, epoch, ruling_round);
 
       CREATE TABLE IF NOT EXISTS jury_model_outputs (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        ruling_id INTEGER NOT NULL,
+        ruling_id INTEGER NOT NULL REFERENCES jury_rulings(id) ON DELETE CASCADE,
         model TEXT NOT NULL,
+        persona TEXT NOT NULL,
         vote TEXT NOT NULL,
         confidence INTEGER NOT NULL,
         reasoning TEXT NOT NULL,
-        raw_request TEXT NOT NULL,
-        raw_response TEXT NOT NULL,
         request_hash TEXT NOT NULL,
         response_hash TEXT NOT NULL,
-        chat_id TEXT,
-        signature_kind TEXT,
-        signature_valid INTEGER NOT NULL,
-        signing_address TEXT,
-        signing_algo TEXT,
-        attestation_nonce TEXT,
-        gateway_nonce_matched INTEGER NOT NULL,
-        model_attestation_present INTEGER NOT NULL,
-        error TEXT,
-        FOREIGN KEY (ruling_id) REFERENCES jury_rulings (id) ON DELETE CASCADE
+        error TEXT
       );
 
       CREATE TABLE IF NOT EXISTS generated_pages (
@@ -154,46 +149,70 @@ export class PerpetuaDatabase {
         markdown TEXT NOT NULL,
         sentences_json TEXT NOT NULL,
         page_hash TEXT NOT NULL,
-        signature_kind TEXT,
-        signature_valid INTEGER NOT NULL,
-        chat_id TEXT,
         mode TEXT NOT NULL,
         submitted_tx_hash TEXT,
         created_at INTEGER NOT NULL
       );
 
       CREATE INDEX IF NOT EXISTS idx_generated_pages_claim
-        ON generated_pages (claim_id, id DESC);
+        ON generated_pages (claim_id, created_at DESC);
+
+      CREATE TABLE IF NOT EXISTS agent_decisions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        agent_id TEXT NOT NULL,
+        agent_name TEXT NOT NULL,
+        strategy TEXT NOT NULL,
+        claim_id INTEGER NOT NULL,
+        epoch INTEGER NOT NULL,
+        market_yes_price_e6 INTEGER NOT NULL,
+        estimated_fair_yes_e6 INTEGER NOT NULL,
+        edge_bps INTEGER NOT NULL,
+        confidence INTEGER NOT NULL,
+        action TEXT NOT NULL,
+        outcome TEXT,
+        amount_hbar TEXT NOT NULL,
+        reasoning TEXT NOT NULL,
+        evidence_summary TEXT NOT NULL,
+        guardrail_note TEXT,
+        tx_hash TEXT,
+        hcs_topic_id TEXT,
+        hcs_sequence_number TEXT,
+        hcs_hashscan_url TEXT,
+        created_at INTEGER NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_agent_decisions_created
+        ON agent_decisions (created_at DESC);
+
+      CREATE TABLE IF NOT EXISTS pending_approvals (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        agent_id TEXT NOT NULL,
+        agent_name TEXT NOT NULL,
+        claim_id INTEGER NOT NULL,
+        epoch INTEGER NOT NULL,
+        action TEXT NOT NULL,
+        outcome TEXT NOT NULL,
+        amount_hbar TEXT NOT NULL,
+        estimated_fair_yes_e6 INTEGER NOT NULL,
+        market_yes_price_e6 INTEGER NOT NULL,
+        confidence INTEGER NOT NULL,
+        reasoning TEXT NOT NULL,
+        hcs_audit_ref TEXT NOT NULL,
+        status TEXT NOT NULL,
+        tx_hash TEXT,
+        created_at INTEGER NOT NULL,
+        resolved_at INTEGER
+      );
 
       CREATE TABLE IF NOT EXISTS indexer_state (
         key TEXT PRIMARY KEY,
         value TEXT NOT NULL
       );
     `);
-
-    const cols = this.db
-      .prepare("PRAGMA table_info('jury_rulings')")
-      .all() as Array<{ name: string }>;
-    if (!cols.some((c) => c.name === "ruling_round")) {
-      this.db.exec(
-        "ALTER TABLE jury_rulings ADD COLUMN ruling_round INTEGER NOT NULL DEFAULT 1;",
-      );
-    }
-    this.db.exec(`
-      CREATE UNIQUE INDEX IF NOT EXISTS idx_jury_rulings_claim_epoch_round
-        ON jury_rulings (claim_id, epoch, ruling_round);
-    `);
   }
 
   close(): void {
     this.db.close();
-  }
-
-  getKv(key: string): string | null {
-    const row = this.db
-      .prepare("SELECT value FROM indexer_state WHERE key = ?")
-      .get(key) as { value: string } | undefined;
-    return row ? row.value : null;
   }
 
   setKv(key: string, value: string): void {
@@ -205,12 +224,20 @@ export class PerpetuaDatabase {
       .run(key, value);
   }
 
-  upsertClaim(claim: ClaimView, nowMs = Date.now()): void {
+  getKv(key: string): string | null {
+    const row = this.db
+      .prepare(`SELECT value FROM indexer_state WHERE key = ?`)
+      .get(key) as { value: string } | undefined;
+    return row ? row.value : null;
+  }
+
+  upsertClaim(claim: ClaimView): void {
     this.db
       .prepare(
         `INSERT INTO claims (
           id, creator, text, text_hash, evidence_uris_json, category,
-          created_at, epoch_length, current_epoch, status, page_hash, page_hash_updated_at, updated_at
+          created_at, epoch_length, current_epoch, status, page_hash,
+          page_hash_updated_at, updated_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
           creator = excluded.creator,
@@ -239,21 +266,54 @@ export class PerpetuaDatabase {
         claim.status,
         claim.page_hash,
         claim.page_hash_updated_at,
-        nowMs,
+        Date.now(),
       );
   }
 
-  upsertMarket(market: MarketView, nowMs = Date.now()): void {
+  private mapClaimRow(row: Record<string, unknown>): StoredClaimRow {
+    return {
+      id: Number(row.id),
+      creator: String(row.creator),
+      text: String(row.text),
+      text_hash: String(row.text_hash),
+      evidence_uris: JSON.parse(String(row.evidence_uris_json)) as string[],
+      category: String(row.category),
+      created_at: String(row.created_at),
+      epoch_length: String(row.epoch_length),
+      current_epoch: Number(row.current_epoch),
+      status: String(row.status) as ClaimView["status"],
+      page_hash: row.page_hash == null ? null : String(row.page_hash),
+      page_hash_updated_at:
+        row.page_hash_updated_at == null ? null : String(row.page_hash_updated_at),
+      updated_at: Number(row.updated_at),
+    };
+  }
+
+  listClaims(): StoredClaimRow[] {
+    const rows = this.db
+      .prepare(`SELECT * FROM claims ORDER BY id ASC`)
+      .all() as Array<Record<string, unknown>>;
+    return rows.map((r) => this.mapClaimRow(r));
+  }
+
+  getClaim(claimId: number): StoredClaimRow | null {
+    const row = this.db
+      .prepare(`SELECT * FROM claims WHERE id = ?`)
+      .get(claimId) as Record<string, unknown> | undefined;
+    return row ? this.mapClaimRow(row) : null;
+  }
+
+  upsertMarket(market: MarketView): void {
     this.db
       .prepare(
         `INSERT INTO markets (
           claim_id, epoch, yes_reserve, no_reserve, collateral_vault,
-          outstanding_yes, outstanding_no, fee_pool, fee_bps,
-          opened_at, epoch_end, status, yes_price_e6, no_price_e6,
-          challenger, challenger_side, challenger_bond,
-          counter_challenger, counter_side, counter_bond,
-          escalated_at, snap_yes_price_e6, verdict, attestation_hash,
-          ruled_at, challenge_deadline, settled_at, retained_liquidity, updated_at
+          outstanding_yes, outstanding_no, fee_pool, fee_bps, opened_at,
+          epoch_end, status, yes_price_e6, no_price_e6, challenger,
+          challenger_side, challenger_bond, counter_challenger, counter_side,
+          counter_bond, escalated_at, snap_yes_price_e6, verdict,
+          attestation_hash, ruled_at, challenge_deadline, settled_at,
+          retained_liquidity, updated_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(claim_id, epoch) DO UPDATE SET
           yes_reserve = excluded.yes_reserve,
@@ -313,33 +373,68 @@ export class PerpetuaDatabase {
         market.challenge_deadline,
         market.settled_at,
         market.retained_liquidity,
-        nowMs,
+        Date.now(),
       );
   }
 
-  recordPricePointIfChanged(point: PriceHistoryPoint): boolean {
-    const latest = this.db
+  getMarket(claimId: number, epoch: number): MarketView | null {
+    const row = this.db
+      .prepare(`SELECT * FROM markets WHERE claim_id = ? AND epoch = ?`)
+      .get(claimId, epoch) as Record<string, unknown> | undefined;
+    if (!row) return null;
+    return {
+      claim_id: Number(row.claim_id),
+      epoch: Number(row.epoch),
+      yes_reserve: String(row.yes_reserve),
+      no_reserve: String(row.no_reserve),
+      collateral_vault: String(row.collateral_vault),
+      outstanding_yes: String(row.outstanding_yes),
+      outstanding_no: String(row.outstanding_no),
+      fee_pool: String(row.fee_pool),
+      fee_bps: Number(row.fee_bps),
+      opened_at: String(row.opened_at),
+      epoch_end: String(row.epoch_end),
+      status: String(row.status) as MarketView["status"],
+      yes_price_e6: Number(row.yes_price_e6),
+      no_price_e6: Number(row.no_price_e6),
+      challenger: row.challenger == null ? null : String(row.challenger),
+      challenger_side:
+        row.challenger_side == null ? null : (String(row.challenger_side) as Outcome),
+      challenger_bond: String(row.challenger_bond),
+      counter_challenger:
+        row.counter_challenger == null ? null : String(row.counter_challenger),
+      counter_side:
+        row.counter_side == null ? null : (String(row.counter_side) as Outcome),
+      counter_bond: String(row.counter_bond),
+      escalated_at: row.escalated_at == null ? null : String(row.escalated_at),
+      snap_yes_price_e6:
+        row.snap_yes_price_e6 == null ? null : Number(row.snap_yes_price_e6),
+      verdict: row.verdict == null ? null : (String(row.verdict) as Verdict),
+      attestation_hash:
+        row.attestation_hash == null ? null : String(row.attestation_hash),
+      ruled_at: row.ruled_at == null ? null : String(row.ruled_at),
+      challenge_deadline:
+        row.challenge_deadline == null ? null : String(row.challenge_deadline),
+      settled_at: row.settled_at == null ? null : String(row.settled_at),
+      retained_liquidity: String(row.retained_liquidity),
+    };
+  }
+
+  recordPricePointIfChanged(pt: PriceHistoryPoint): boolean {
+    const last = this.db
       .prepare(
-        `SELECT yes_price_e6, yes_reserve, no_reserve, fee_pool
-         FROM price_history
-         WHERE claim_id = ? AND epoch = ?
-         ORDER BY id DESC LIMIT 1`,
+        `SELECT yes_price_e6, yes_reserve, no_reserve FROM price_history
+         WHERE claim_id = ? AND epoch = ? ORDER BY id DESC LIMIT 1`,
       )
-      .get(point.claim_id, point.epoch) as
-      | {
-          yes_price_e6: number;
-          yes_reserve: string;
-          no_reserve: string;
-          fee_pool: string;
-        }
+      .get(pt.claim_id, pt.epoch) as
+      | { yes_price_e6: number; yes_reserve: string; no_reserve: string }
       | undefined;
 
     if (
-      latest &&
-      latest.yes_price_e6 === point.yes_price_e6 &&
-      latest.yes_reserve === point.yes_reserve &&
-      latest.no_reserve === point.no_reserve &&
-      latest.fee_pool === point.fee_pool
+      last &&
+      last.yes_price_e6 === pt.yes_price_e6 &&
+      last.yes_reserve === pt.yes_reserve &&
+      last.no_reserve === pt.no_reserve
     ) {
       return false;
     }
@@ -352,252 +447,110 @@ export class PerpetuaDatabase {
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
-        point.claim_id,
-        point.epoch,
-        point.timestamp_ms,
-        point.yes_price_e6,
-        point.no_price_e6,
-        point.yes_reserve,
-        point.no_reserve,
-        point.fee_pool,
-        point.trigger_event,
+        pt.claim_id,
+        pt.epoch,
+        pt.timestamp_ms,
+        pt.yes_price_e6,
+        pt.no_price_e6,
+        pt.yes_reserve,
+        pt.no_reserve,
+        pt.fee_pool,
+        pt.trigger_event,
       );
     return true;
   }
 
-  getPriceHistory(claimId: number, epoch?: number): PriceHistoryPoint[] {
-    const rows =
-      epoch !== undefined
-        ? (this.db
-            .prepare(
-              `SELECT * FROM price_history WHERE claim_id = ? AND epoch = ? ORDER BY id ASC`,
-            )
-            .all(claimId, epoch) as unknown as PriceHistoryPoint[])
-        : (this.db
-            .prepare(
-              `SELECT * FROM price_history WHERE claim_id = ? ORDER BY id ASC`,
-            )
-            .all(claimId) as unknown as PriceHistoryPoint[]);
-    return rows;
-  }
-
-  private mapClaimRow(r: Record<string, unknown>): StoredClaimRow {
-    return {
-      id: Number(r.id),
-      creator: String(r.creator),
-      text: String(r.text),
-      text_hash: String(r.text_hash),
-      evidence_uris: JSON.parse(String(r.evidence_uris_json)) as string[],
-      category: String(r.category),
-      epoch_length: String(r.epoch_length),
-      current_epoch: Number(r.current_epoch),
-      status: String(r.status) as ClaimView["status"],
-      page_hash: r.page_hash ? String(r.page_hash) : null,
-      page_hash_updated_at: r.page_hash_updated_at ? String(r.page_hash_updated_at) : null,
-      created_at: String(r.created_at),
-      updated_at: Number(r.updated_at),
-    };
-  }
-
-  listClaims(): StoredClaimRow[] {
+  getPriceHistory(claimId: number, epoch: number): PriceHistoryPoint[] {
     const rows = this.db
-      .prepare(`SELECT * FROM claims ORDER BY id ASC`)
-      .all() as Array<Record<string, unknown>>;
-    return rows.map((r) => this.mapClaimRow(r));
-  }
-
-  getClaim(claimId: number): StoredClaimRow | null {
-    const r = this.db
-      .prepare(`SELECT * FROM claims WHERE id = ?`)
-      .get(claimId) as Record<string, unknown> | undefined;
-    return r ? this.mapClaimRow(r) : null;
-  }
-
-  getMarket(claimId: number, epoch?: number): MarketView | null {
-    const r =
-      epoch !== undefined
-        ? (this.db
-            .prepare(`SELECT * FROM markets WHERE claim_id = ? AND epoch = ?`)
-            .get(claimId, epoch) as Record<string, unknown> | undefined)
-        : (this.db
-            .prepare(
-              `SELECT * FROM markets WHERE claim_id = ? ORDER BY epoch DESC LIMIT 1`,
-            )
-            .get(claimId) as Record<string, unknown> | undefined);
-
-    if (!r) return null;
-    return {
+      .prepare(
+        `SELECT * FROM price_history WHERE claim_id = ? AND epoch = ? ORDER BY timestamp_ms ASC, id ASC`,
+      )
+      .all(claimId, epoch) as Array<Record<string, unknown>>;
+    return rows.map((r) => ({
       claim_id: Number(r.claim_id),
       epoch: Number(r.epoch),
-      yes_reserve: String(r.yes_reserve),
-      no_reserve: String(r.no_reserve),
-      collateral_vault: String(r.collateral_vault),
-      outstanding_yes: String(r.outstanding_yes),
-      outstanding_no: String(r.outstanding_no),
-      fee_pool: String(r.fee_pool),
-      fee_bps: Number(r.fee_bps),
-      opened_at: String(r.opened_at),
-      epoch_end: String(r.epoch_end),
-      status: String(r.status) as MarketView["status"],
+      timestamp_ms: Number(r.timestamp_ms),
       yes_price_e6: Number(r.yes_price_e6),
       no_price_e6: Number(r.no_price_e6),
-      challenger: r.challenger ? String(r.challenger) : null,
-      challenger_side: (r.challenger_side as Outcome | null) ?? null,
-      challenger_bond: String(r.challenger_bond),
-      counter_challenger: r.counter_challenger ? String(r.counter_challenger) : null,
-      counter_side: (r.counter_side as Outcome | null) ?? null,
-      counter_bond: String(r.counter_bond),
-      escalated_at: r.escalated_at ? String(r.escalated_at) : null,
-      snap_yes_price_e6:
-        r.snap_yes_price_e6 !== null ? Number(r.snap_yes_price_e6) : null,
-      verdict: (r.verdict as Verdict | null) ?? null,
-      attestation_hash: r.attestation_hash ? String(r.attestation_hash) : null,
-      ruled_at: r.ruled_at ? String(r.ruled_at) : null,
-      challenge_deadline: r.challenge_deadline ? String(r.challenge_deadline) : null,
-      settled_at: r.settled_at ? String(r.settled_at) : null,
-      retained_liquidity: String(r.retained_liquidity),
-    };
-  }
-
-  getJuryRuling(
-    claimId: number,
-    epoch: number,
-    rulingRound?: number,
-  ): JuryRulingRecord | null {
-    const r =
-      rulingRound !== undefined
-        ? (this.db
-            .prepare(
-              `SELECT * FROM jury_rulings WHERE claim_id = ? AND epoch = ? AND ruling_round = ?`,
-            )
-            .get(claimId, epoch, rulingRound) as
-            | Record<string, unknown>
-            | undefined)
-        : (this.db
-            .prepare(
-              `SELECT * FROM jury_rulings WHERE claim_id = ? AND epoch = ? ORDER BY ruling_round DESC LIMIT 1`,
-            )
-            .get(claimId, epoch) as Record<string, unknown> | undefined);
-    if (!r) return null;
-
-    const votesRaw = this.db
-      .prepare(`SELECT * FROM jury_model_outputs WHERE ruling_id = ? ORDER BY id ASC`)
-      .all(Number(r.id)) as Array<Record<string, unknown>>;
-
-    const votes: JuryModelVoteRecord[] = votesRaw.map((v) => ({
-      model: String(v.model),
-      vote: String(v.vote) as JuryModelVoteRecord["vote"],
-      confidence: Number(v.confidence),
-      reasoning: String(v.reasoning),
-      rawRequest: String(v.raw_request),
-      rawResponse: String(v.raw_response),
-      requestHash: String(v.request_hash),
-      responseHash: String(v.response_hash),
-      chatId: v.chat_id ? String(v.chat_id) : null,
-      signatureKind: v.signature_kind ? String(v.signature_kind) : null,
-      signatureValid: Number(v.signature_valid) === 1,
-      signingAddress: v.signing_address ? String(v.signing_address) : null,
-      signingAlgo: v.signing_algo ? String(v.signing_algo) : null,
-      attestationNonce: v.attestation_nonce ? String(v.attestation_nonce) : null,
-      gatewayNonceMatched: Number(v.gateway_nonce_matched) === 1,
-      modelAttestationPresent: Number(v.model_attestation_present) === 1,
-      error: v.error ? String(v.error) : null,
+      yes_reserve: String(r.yes_reserve),
+      no_reserve: String(r.no_reserve),
+      fee_pool: String(r.fee_pool),
+      trigger_event: String(r.trigger_event),
     }));
-
-    return {
-      id: Number(r.id),
-      claim_id: Number(r.claim_id),
-      epoch: Number(r.epoch),
-      ruling_round: Number(r.ruling_round ?? 1),
-      verdict: String(r.verdict) as Verdict,
-      supermajority_count: Number(r.supermajority_count),
-      total_models: Number(r.total_models),
-      required_majority: Number(r.required_majority),
-      evidence_packet_json: String(r.evidence_packet_json),
-      evidence_hash: String(r.evidence_hash),
-      attestation_bundle_json: String(r.attestation_bundle_json),
-      attestation_hash: String(r.attestation_hash),
-      submitted_tx_hash: r.submitted_tx_hash ? String(r.submitted_tx_hash) : null,
-      mode: String(r.mode) as JuryRulingRecord["mode"],
-      created_at: Number(r.created_at),
-      votes,
-    };
   }
 
-  saveJuryRuling(ruling: JuryRulingRecord): number {
-    const round = ruling.ruling_round ?? 1;
-    this.db.exec("BEGIN");
-    try {
-      this.db
-        .prepare(
-          `DELETE FROM jury_rulings WHERE claim_id = ? AND epoch = ? AND ruling_round = ?`,
-        )
-        .run(ruling.claim_id, ruling.epoch, round);
-
-      const res = this.db
-        .prepare(
-          `INSERT INTO jury_rulings (
-            claim_id, epoch, ruling_round, verdict, supermajority_count, total_models,
-            required_majority, evidence_packet_json, evidence_hash,
-            attestation_bundle_json, attestation_hash, submitted_tx_hash,
-            mode, created_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        )
-        .run(
-          ruling.claim_id,
-          ruling.epoch,
-          round,
-          ruling.verdict,
-          ruling.supermajority_count,
-          ruling.total_models,
-          ruling.required_majority,
-          ruling.evidence_packet_json,
-          ruling.evidence_hash,
-          ruling.attestation_bundle_json,
-          ruling.attestation_hash,
-          ruling.submitted_tx_hash,
-          ruling.mode,
-          ruling.created_at,
-        );
-
-      const rulingId = Number(res.lastInsertRowid);
-      const insertVote = this.db.prepare(
-        `INSERT INTO jury_model_outputs (
-          ruling_id, model, vote, confidence, reasoning, raw_request, raw_response,
-          request_hash, response_hash, chat_id, signature_kind, signature_valid,
-          signing_address, signing_algo, attestation_nonce, gateway_nonce_matched,
-          model_attestation_present, error
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  saveJuryRuling(record: JuryRulingRecord): number {
+    const round = record.ruling_round ?? 1;
+    const info = this.db
+      .prepare(
+        `INSERT INTO jury_rulings (
+          claim_id, epoch, ruling_round, verdict, supermajority_count, total_models,
+          required_majority, evidence_packet_json, evidence_hash,
+          attestation_bundle_json, attestation_hash, hcs_topic_id,
+          hcs_sequence_number, submitted_tx_hash, mode, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(claim_id, epoch, ruling_round) DO UPDATE SET
+          verdict = excluded.verdict,
+          supermajority_count = excluded.supermajority_count,
+          total_models = excluded.total_models,
+          required_majority = excluded.required_majority,
+          evidence_packet_json = excluded.evidence_packet_json,
+          evidence_hash = excluded.evidence_hash,
+          attestation_bundle_json = excluded.attestation_bundle_json,
+          attestation_hash = excluded.attestation_hash,
+          hcs_topic_id = excluded.hcs_topic_id,
+          hcs_sequence_number = excluded.hcs_sequence_number,
+          submitted_tx_hash = COALESCE(excluded.submitted_tx_hash, jury_rulings.submitted_tx_hash),
+          mode = excluded.mode,
+          created_at = excluded.created_at`,
+      )
+      .run(
+        record.claim_id,
+        record.epoch,
+        round,
+        record.verdict,
+        record.supermajority_count,
+        record.total_models,
+        record.required_majority,
+        record.evidence_packet_json,
+        record.evidence_hash,
+        record.attestation_bundle_json,
+        record.attestation_hash,
+        record.hcs_topic_id,
+        record.hcs_sequence_number,
+        record.submitted_tx_hash,
+        record.mode,
+        record.created_at,
       );
 
-      for (const v of ruling.votes) {
-        insertVote.run(
-          rulingId,
-          v.model,
-          v.vote,
-          v.confidence,
-          v.reasoning,
-          v.rawRequest,
-          v.rawResponse,
-          v.requestHash,
-          v.responseHash,
-          v.chatId,
-          v.signatureKind,
-          v.signatureValid ? 1 : 0,
-          v.signingAddress,
-          v.signingAlgo,
-          v.attestationNonce,
-          v.gatewayNonceMatched ? 1 : 0,
-          v.modelAttestationPresent ? 1 : 0,
-          v.error,
-        );
-      }
-      this.db.exec("COMMIT");
-      return rulingId;
-    } catch (err) {
-      this.db.exec("ROLLBACK");
-      throw err;
+    const existing = this.db
+      .prepare(
+        `SELECT id FROM jury_rulings WHERE claim_id = ? AND epoch = ? AND ruling_round = ?`,
+      )
+      .get(record.claim_id, record.epoch, round) as { id: number } | undefined;
+    const rulingId = existing ? existing.id : Number(info.lastInsertRowid);
+
+    this.db.prepare(`DELETE FROM jury_model_outputs WHERE ruling_id = ?`).run(rulingId);
+    const insertVote = this.db.prepare(
+      `INSERT INTO jury_model_outputs (
+        ruling_id, model, persona, vote, confidence, reasoning,
+        request_hash, response_hash, error
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    for (const v of record.votes) {
+      insertVote.run(
+        rulingId,
+        v.model,
+        v.persona,
+        v.vote,
+        v.confidence,
+        v.reasoning,
+        v.requestHash,
+        v.responseHash,
+        v.error,
+      );
     }
+    return rulingId;
   }
 
   markJuryRulingSubmitted(
@@ -608,19 +561,79 @@ export class PerpetuaDatabase {
   ): void {
     this.db
       .prepare(
-        `UPDATE jury_rulings SET submitted_tx_hash = ? WHERE claim_id = ? AND epoch = ? AND ruling_round = ?`,
+        `UPDATE jury_rulings SET submitted_tx_hash = ?
+         WHERE claim_id = ? AND epoch = ? AND ruling_round = ?`,
       )
       .run(txHash, claimId, epoch, rulingRound);
   }
 
+  getJuryRuling(
+    claimId: number,
+    epoch: number,
+    rulingRound?: number,
+  ): JuryRulingRecord | null {
+    const row = (
+      rulingRound !== undefined
+        ? this.db
+            .prepare(
+              `SELECT * FROM jury_rulings WHERE claim_id = ? AND epoch = ? AND ruling_round = ?`,
+            )
+            .get(claimId, epoch, rulingRound)
+        : this.db
+            .prepare(
+              `SELECT * FROM jury_rulings WHERE claim_id = ? AND epoch = ? ORDER BY ruling_round DESC LIMIT 1`,
+            )
+            .get(claimId, epoch)
+    ) as Record<string, unknown> | undefined;
+
+    if (!row) return null;
+    const voteRows = this.db
+      .prepare(`SELECT * FROM jury_model_outputs WHERE ruling_id = ? ORDER BY id ASC`)
+      .all(Number(row.id)) as Array<Record<string, unknown>>;
+
+    const votes: JuryModelVoteRecord[] = voteRows.map((v) => ({
+      model: String(v.model),
+      persona: String(v.persona),
+      vote: String(v.vote) as JuryModelVoteRecord["vote"],
+      confidence: Number(v.confidence),
+      reasoning: String(v.reasoning),
+      requestHash: String(v.request_hash),
+      responseHash: String(v.response_hash),
+      error: v.error == null ? null : String(v.error),
+    }));
+
+    return {
+      id: Number(row.id),
+      claim_id: Number(row.claim_id),
+      epoch: Number(row.epoch),
+      ruling_round: Number(row.ruling_round ?? 1),
+      verdict: String(row.verdict) as Verdict,
+      supermajority_count: Number(row.supermajority_count),
+      total_models: Number(row.total_models),
+      required_majority: Number(row.required_majority),
+      evidence_packet_json: String(row.evidence_packet_json),
+      evidence_hash: String(row.evidence_hash),
+      attestation_bundle_json: String(row.attestation_bundle_json),
+      attestation_hash: String(row.attestation_hash),
+      hcs_topic_id: row.hcs_topic_id == null ? null : String(row.hcs_topic_id),
+      hcs_sequence_number:
+        row.hcs_sequence_number == null ? null : String(row.hcs_sequence_number),
+      submitted_tx_hash:
+        row.submitted_tx_hash == null ? null : String(row.submitted_tx_hash),
+      mode: String(row.mode) as JuryRulingRecord["mode"],
+      created_at: Number(row.created_at),
+      votes,
+    };
+  }
+
   saveGeneratedPage(page: GeneratedPageRecord): number {
-    const res = this.db
+    const info = this.db
       .prepare(
         `INSERT INTO generated_pages (
-          claim_id, epoch, yes_price_e6, no_price_e6, snapshot_json, prompt,
-          prompt_hash, model, summary, markdown, sentences_json, page_hash,
-          signature_kind, signature_valid, chat_id, mode, submitted_tx_hash, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          claim_id, epoch, yes_price_e6, no_price_e6, snapshot_json,
+          prompt, prompt_hash, model, summary, markdown, sentences_json,
+          page_hash, mode, submitted_tx_hash, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         page.claim_id,
@@ -635,43 +648,199 @@ export class PerpetuaDatabase {
         page.markdown,
         JSON.stringify(page.sentences),
         page.page_hash,
-        page.signature_kind,
-        page.signature_valid ? 1 : 0,
-        page.chat_id,
         page.mode,
         page.submitted_tx_hash,
         page.created_at,
       );
-    return Number(res.lastInsertRowid);
+    return Number(info.lastInsertRowid);
   }
 
   getLatestGeneratedPage(claimId: number): GeneratedPageRecord | null {
-    const r = this.db
+    const row = this.db
       .prepare(
-        `SELECT * FROM generated_pages WHERE claim_id = ? ORDER BY id DESC LIMIT 1`,
+        `SELECT * FROM generated_pages WHERE claim_id = ? ORDER BY created_at DESC, id DESC LIMIT 1`,
       )
       .get(claimId) as Record<string, unknown> | undefined;
-    if (!r) return null;
+    if (!row) return null;
     return {
+      id: Number(row.id),
+      claim_id: Number(row.claim_id),
+      epoch: Number(row.epoch),
+      yes_price_e6: Number(row.yes_price_e6),
+      no_price_e6: Number(row.no_price_e6),
+      snapshot_json: String(row.snapshot_json),
+      prompt: String(row.prompt),
+      prompt_hash: String(row.prompt_hash),
+      model: String(row.model),
+      summary: String(row.summary),
+      markdown: String(row.markdown),
+      sentences: JSON.parse(String(row.sentences_json)) as AnnotatedSentence[],
+      page_hash: String(row.page_hash),
+      mode: String(row.mode) as GeneratedPageRecord["mode"],
+      submitted_tx_hash:
+        row.submitted_tx_hash == null ? null : String(row.submitted_tx_hash),
+      created_at: Number(row.created_at),
+    };
+  }
+
+  saveAgentDecision(dec: AgentDecisionRecord): number {
+    const info = this.db
+      .prepare(
+        `INSERT INTO agent_decisions (
+          agent_id, agent_name, strategy, claim_id, epoch, market_yes_price_e6,
+          estimated_fair_yes_e6, edge_bps, confidence, action, outcome,
+          amount_hbar, reasoning, evidence_summary, guardrail_note, tx_hash,
+          hcs_topic_id, hcs_sequence_number, hcs_hashscan_url, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        dec.agent_id,
+        dec.agent_name,
+        dec.strategy,
+        dec.claim_id,
+        dec.epoch,
+        dec.market_yes_price_e6,
+        dec.estimated_fair_yes_e6,
+        dec.edge_bps,
+        dec.confidence,
+        dec.action,
+        dec.outcome,
+        dec.amount_hbar,
+        dec.reasoning,
+        dec.evidence_summary,
+        dec.guardrail_note,
+        dec.tx_hash,
+        dec.hcs_topic_id,
+        dec.hcs_sequence_number,
+        dec.hcs_hashscan_url,
+        dec.created_at,
+      );
+    return Number(info.lastInsertRowid);
+  }
+
+  listAgentDecisions(limit = 50): AgentDecisionRecord[] {
+    const rows = this.db
+      .prepare(`SELECT * FROM agent_decisions ORDER BY created_at DESC, id DESC LIMIT ?`)
+      .all(limit) as Array<Record<string, unknown>>;
+    return rows.map((r) => ({
       id: Number(r.id),
+      agent_id: String(r.agent_id),
+      agent_name: String(r.agent_name),
+      strategy: String(r.strategy),
       claim_id: Number(r.claim_id),
       epoch: Number(r.epoch),
-      yes_price_e6: Number(r.yes_price_e6),
-      no_price_e6: Number(r.no_price_e6),
-      snapshot_json: String(r.snapshot_json),
-      prompt: String(r.prompt),
-      prompt_hash: String(r.prompt_hash),
-      model: String(r.model),
-      summary: String(r.summary),
-      markdown: String(r.markdown),
-      sentences: JSON.parse(String(r.sentences_json)) as AnnotatedSentence[],
-      page_hash: String(r.page_hash),
-      signature_kind: r.signature_kind ? String(r.signature_kind) : null,
-      signature_valid: Number(r.signature_valid) === 1,
-      chat_id: r.chat_id ? String(r.chat_id) : null,
-      mode: String(r.mode) as GeneratedPageRecord["mode"],
-      submitted_tx_hash: r.submitted_tx_hash ? String(r.submitted_tx_hash) : null,
+      market_yes_price_e6: Number(r.market_yes_price_e6),
+      estimated_fair_yes_e6: Number(r.estimated_fair_yes_e6),
+      edge_bps: Number(r.edge_bps),
+      confidence: Number(r.confidence),
+      action: String(r.action) as AgentDecisionRecord["action"],
+      outcome: r.outcome == null ? null : (String(r.outcome) as Outcome),
+      amount_hbar: String(r.amount_hbar),
+      reasoning: String(r.reasoning),
+      evidence_summary: String(r.evidence_summary),
+      guardrail_note: r.guardrail_note == null ? null : String(r.guardrail_note),
+      tx_hash: r.tx_hash == null ? null : String(r.tx_hash),
+      hcs_topic_id: r.hcs_topic_id == null ? null : String(r.hcs_topic_id),
+      hcs_sequence_number:
+        r.hcs_sequence_number == null ? null : String(r.hcs_sequence_number),
+      hcs_hashscan_url:
+        r.hcs_hashscan_url == null ? null : String(r.hcs_hashscan_url),
       created_at: Number(r.created_at),
+    }));
+  }
+
+  getAgentSpendLast24h(agentId: string): number {
+    const since = Date.now() - 86_400_000;
+    const rows = this.db
+      .prepare(
+        `SELECT amount_hbar FROM agent_decisions
+         WHERE agent_id = ? AND action IN ('BUY', 'ESCALATE') AND created_at >= ?`,
+      )
+      .all(agentId, since) as Array<{ amount_hbar: string }>;
+    return rows.reduce((sum, r) => sum + (Number(r.amount_hbar) || 0), 0);
+  }
+
+  createPendingApproval(rec: PendingApprovalRecord): number {
+    const info = this.db
+      .prepare(
+        `INSERT INTO pending_approvals (
+          agent_id, agent_name, claim_id, epoch, action, outcome, amount_hbar,
+          estimated_fair_yes_e6, market_yes_price_e6, confidence, reasoning,
+          hcs_audit_ref, status, tx_hash, created_at, resolved_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        rec.agent_id,
+        rec.agent_name,
+        rec.claim_id,
+        rec.epoch,
+        rec.action,
+        rec.outcome,
+        rec.amount_hbar,
+        rec.estimated_fair_yes_e6,
+        rec.market_yes_price_e6,
+        rec.confidence,
+        rec.reasoning,
+        rec.hcs_audit_ref,
+        rec.status,
+        rec.tx_hash,
+        rec.created_at,
+        rec.resolved_at,
+      );
+    return Number(info.lastInsertRowid);
+  }
+
+  listPendingApprovals(status?: PendingApprovalRecord["status"]): PendingApprovalRecord[] {
+    const rows = (
+      status
+        ? this.db
+            .prepare(`SELECT * FROM pending_approvals WHERE status = ? ORDER BY created_at DESC`)
+            .all(status)
+        : this.db
+            .prepare(`SELECT * FROM pending_approvals ORDER BY created_at DESC LIMIT 50`)
+            .all()
+    ) as Array<Record<string, unknown>>;
+    return rows.map((r) => this.mapApprovalRow(r));
+  }
+
+  getPendingApproval(id: number): PendingApprovalRecord | null {
+    const row = this.db
+      .prepare(`SELECT * FROM pending_approvals WHERE id = ?`)
+      .get(id) as Record<string, unknown> | undefined;
+    return row ? this.mapApprovalRow(row) : null;
+  }
+
+  updatePendingApproval(
+    id: number,
+    status: PendingApprovalRecord["status"],
+    txHash: string | null = null,
+  ): void {
+    this.db
+      .prepare(
+        `UPDATE pending_approvals SET status = ?, tx_hash = COALESCE(?, tx_hash), resolved_at = ? WHERE id = ?`,
+      )
+      .run(status, txHash, Date.now(), id);
+  }
+
+  private mapApprovalRow(r: Record<string, unknown>): PendingApprovalRecord {
+    return {
+      id: Number(r.id),
+      agent_id: String(r.agent_id),
+      agent_name: String(r.agent_name),
+      claim_id: Number(r.claim_id),
+      epoch: Number(r.epoch),
+      action: String(r.action) as "BUY" | "ESCALATE",
+      outcome: String(r.outcome) as Outcome,
+      amount_hbar: String(r.amount_hbar),
+      estimated_fair_yes_e6: Number(r.estimated_fair_yes_e6),
+      market_yes_price_e6: Number(r.market_yes_price_e6),
+      confidence: Number(r.confidence),
+      reasoning: String(r.reasoning),
+      hcs_audit_ref: String(r.hcs_audit_ref),
+      status: String(r.status) as PendingApprovalRecord["status"],
+      tx_hash: r.tx_hash == null ? null : String(r.tx_hash),
+      created_at: Number(r.created_at),
+      resolved_at: r.resolved_at == null ? null : Number(r.resolved_at),
     };
   }
 }

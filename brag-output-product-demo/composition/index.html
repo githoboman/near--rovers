@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>Perpetua — From Claim to TEE Settlement</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --bg: #080b10;
+        --surface: #111720;
+        --surface-muted: #161e2a;
+        --border: #1f2833;
+        --border-strong: #2d3848;
+        --ink: #f4f5f7;
+        --muted: #929daa;
+        --accent: #00c08b;
+        --accent-strong: #19d3a0;
+        --accent-ink: #04130d;
+        --accent-bg: rgba(0, 192, 139, 0.12);
+        --accent-border: rgba(0, 192, 139, 0.34);
+        --contested: #e0a23a;
+        --contested-bg: rgba(224, 162, 58, 0.14);
+        --contested-border: rgba(224, 162, 58, 0.35);
+        --no: #d4596c;
+        --font-sans: "Plus Jakarta Sans", sans-serif;
+        --font-serif: "Newsreader", serif;
+        --font-mono: "JetBrains Mono", monospace;
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+      }
+
+      #root {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--bg);
+      }
+
+      .bg-grid {
+        position: absolute;
+        inset: 0;
+        background-image:
+          linear-gradient(to right, rgba(31, 40, 51, 0.28) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(31, 40, 51, 0.28) 1px, transparent 1px);
+        background-size: 80px 80px;
+        opacity: 0.5;
+      }
+
+      /* Top App Shell Bar */
+      .app-nav {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 84px;
+        padding: 0 72px;
+        background: rgba(17, 23, 32, 0.92);
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        z-index: 20;
+      }
+
+      .nav-left {
+        display: flex;
+        align-items: center;
+        gap: 36px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-size: 18px;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        color: var(--ink);
+      }
+
+      .brand-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--accent);
+      }
+
+      .nav-crumb {
+        font-family: var(--font-mono);
+        font-size: 16px;
+        color: var(--muted);
+      }
+
+      .step-tracker {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        font-family: var(--font-mono);
+        font-size: 15px;
+      }
+
+      .step-pill {
+        padding: 7px 14px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        color: var(--muted);
+        background: var(--surface-muted);
+      }
+
+      .step-pill.active {
+        color: var(--accent-strong);
+        border-color: var(--accent-border);
+        background: var(--accent-bg);
+      }
+
+      /* Main 2-column Claim Workspace */
+      .workspace {
+        position: absolute;
+        top: 124px;
+        left: 72px;
+        right: 72px;
+        bottom: 64px;
+        display: grid;
+        grid-template-columns: 1.28fr 0.72fr;
+        gap: 36px;
+      }
+
+      .col-left,
+      .col-right {
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border-strong);
+        border-radius: 18px;
+        padding: 32px;
+      }
+
+      .claim-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 18px;
+      }
+
+      .tag-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .pill {
+        font-family: var(--font-mono);
+        font-size: 15px;
+        font-weight: 500;
+        padding: 6px 14px;
+        border-radius: 999px;
+      }
+
+      .pill-open {
+        color: var(--accent-strong);
+        background: var(--accent-bg);
+        border: 1px solid var(--accent-border);
+      }
+
+      .pill-escalated {
+        color: var(--contested);
+        background: var(--contested-bg);
+        border: 1px solid var(--contested-border);
+      }
+
+      .pill-settled {
+        color: var(--accent-ink);
+        background: var(--accent-strong);
+        border: 1px solid var(--accent-strong);
+        font-weight: 700;
+      }
+
+      .pill-muted {
+        color: var(--muted);
+        background: var(--surface-muted);
+        border: 1px solid var(--border);
+      }
+
+      .claim-h1 {
+        font-family: var(--font-serif);
+        font-size: 38px;
+        line-height: 1.26;
+        color: var(--ink);
+      }
+
+      .prob-header {
+        margin-top: 26px;
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+      }
+
+      .prob-big {
+        font-family: var(--font-mono);
+        font-size: 48px;
+        font-weight: 600;
+        color: var(--accent-strong);
+      }
+
+      .prob-delta {
+        font-family: var(--font-mono);
+        font-size: 18px;
+        color: var(--accent-strong);
+        opacity: 0;
+      }
+
+      .prob-bar-bg {
+        margin-top: 12px;
+        height: 14px;
+        background: rgba(212, 89, 108, 0.28);
+        border-radius: 999px;
+        overflow: hidden;
+      }
+
+      .prob-bar-fill {
+        width: 76%;
+        height: 100%;
+        background: linear-gradient(90deg, var(--accent), var(--accent-strong));
+        border-radius: 999px;
+      }
+
+      /* Confidence Article */
+      .article-title {
+        font-family: var(--font-mono);
+        font-size: 15px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin-bottom: 14px;
+        display: flex;
+        justify-content: space-between;
+      }
+
+      .article-p {
+        font-family: var(--font-serif);
+        font-size: 26px;
+        line-height: 1.5;
+        color: var(--ink);
+      }
+
+      .highlight-sent {
+        padding: 2px 6px;
+        border-radius: 6px;
+        background: transparent;
+        border-bottom: 2px solid transparent;
+      }
+
+      .highlight-sent.lit {
+        background: rgba(0, 192, 139, 0.14);
+        border-bottom-color: var(--accent);
+      }
+
+      /* Jury Record Panel */
+      .jury-panel {
+        opacity: 0;
+      }
+
+      .jury-row {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+        margin-top: 16px;
+      }
+
+      .jury-chip {
+        background: var(--surface-muted);
+        border: 1px solid var(--border-strong);
+        border-radius: 12px;
+        padding: 16px 18px;
+      }
+
+      .jury-name {
+        font-size: 17px;
+        font-weight: 600;
+        color: var(--ink);
+      }
+
+      .jury-vote {
+        margin-top: 8px;
+        font-family: var(--font-mono);
+        font-size: 15px;
+        color: var(--accent-strong);
+      }
+
+      /* Right Column Action Cards */
+      .widget-label {
+        font-family: var(--font-mono);
+        font-size: 14px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin-bottom: 16px;
+      }
+
+      .trade-tabs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin-bottom: 18px;
+      }
+
+      .tab-btn {
+        text-align: center;
+        padding: 12px;
+        border-radius: 10px;
+        font-family: var(--font-mono);
+        font-size: 16px;
+        font-weight: 600;
+        border: 1px solid var(--border);
+        color: var(--muted);
+        background: var(--surface-muted);
+      }
+
+      .tab-btn.yes-active {
+        color: var(--accent-ink);
+        background: var(--accent);
+        border-color: var(--accent);
+      }
+
+      .input-box {
+        background: var(--bg);
+        border: 1px solid var(--border-strong);
+        border-radius: 12px;
+        padding: 16px 20px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-family: var(--font-mono);
+        font-size: 22px;
+        color: var(--ink);
+        margin-bottom: 18px;
+      }
+
+      .action-btn {
+        width: 100%;
+        padding: 16px 20px;
+        border-radius: 12px;
+        font-size: 18px;
+        font-weight: 700;
+        text-align: center;
+        border: none;
+      }
+
+      .btn-yes {
+        background: var(--accent);
+        color: var(--accent-ink);
+      }
+
+      .btn-escalate {
+        background: var(--contested-bg);
+        color: var(--contested);
+        border: 1px solid var(--contested-border);
+      }
+
+      .btn-settle {
+        background: var(--accent-strong);
+        color: var(--accent-ink);
+      }
+
+      .quote-line {
+        margin-top: 14px;
+        font-family: var(--font-mono);
+        font-size: 15px;
+        color: var(--muted);
+        display: flex;
+        justify-content: space-between;
+      }
+
+      /* Outro Overlay */
+      .outro-overlay {
+        position: absolute;
+        inset: 0;
+        background: rgba(8, 11, 16, 0.96);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        opacity: 0;
+        z-index: 40;
+      }
+
+      .outro-title {
+        font-size: 92px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        color: var(--ink);
+      }
+
+      .outro-sub {
+        margin-top: 18px;
+        font-family: var(--font-mono);
+        font-size: 24px;
+        color: var(--accent-strong);
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="20.5"
+      data-width="1920"
+      data-height="1080"
+    >
+      <div class="bg-grid"></div>
+
+      <!-- Audio Bed + UI SFX -->
+      <audio
+        src="assets/music/happy-beats-business-moves-vol-10-by-ende-dot-app.mp3"
+        data-start="0"
+        data-duration="20.5"
+        data-track-index="1"
+        data-volume="0.20"
+        data-fade-in="0.4"
+        data-fade-out="1.5"
+      ></audio>
+      <audio src="assets/sfx/impactSoft_medium_004.ogg" data-start="3.0" data-duration="0.3" data-track-index="2" data-volume="0.5"></audio>
+      <audio src="assets/sfx/click_003.ogg" data-start="4.2" data-duration="0.15" data-track-index="3" data-volume="0.6"></audio>
+      <audio src="assets/sfx/click_003.ogg" data-start="9.8" data-duration="0.15" data-track-index="3" data-volume="0.6"></audio>
+      <audio src="assets/sfx/switch_007.ogg" data-start="10.2" data-duration="0.25" data-track-index="2" data-volume="0.5"></audio>
+      <audio src="assets/sfx/impactSoft_medium_004.ogg" data-start="11.5" data-duration="0.3" data-track-index="2" data-volume="0.5"></audio>
+      <audio src="assets/sfx/click_003.ogg" data-start="16.8" data-duration="0.15" data-track-index="3" data-volume="0.6"></audio>
+      <audio src="assets/sfx/impactBell_heavy_003.ogg" data-start="18.01" data-duration="1.2" data-track-index="2" data-volume="0.65"></audio>
+
+      <!-- Top App Nav -->
+      <header class="app-nav">
+        <div class="nav-left">
+          <div class="brand"><span class="brand-dot"></span>PERPETUA</div>
+          <div class="nav-crumb">claims / #4 · intents.near</div>
+        </div>
+        <div class="step-tracker">
+          <span class="step-pill active" id="st-trade">1. Trade AMM</span>
+          <span class="step-pill" id="st-esc">2. Escalate Bond</span>
+          <span class="step-pill" id="st-jury">3. TEE Jury</span>
+          <span class="step-pill" id="st-settle">4. Settle</span>
+        </div>
+      </header>
+
+      <!-- Workspace -->
+      <main class="workspace clip" data-start="0" data-duration="18.2" data-track-index="0">
+        <div class="col-left">
+          <!-- Claim Header + Probability Bar -->
+          <section class="card" id="claim-card">
+            <div class="claim-top">
+              <div class="tag-row">
+                <span class="pill pill-open" id="status-badge">Open · Epoch 1</span>
+                <span class="pill pill-muted">audit_status</span>
+              </div>
+              <span class="pill pill-muted">x * y = k · 0.30% fee</span>
+            </div>
+            <h1 class="claim-h1">
+              NEAR Intents Verifier contract (intents.near) had zero critical unresolved findings at public release
+            </h1>
+            <div class="prob-header">
+              <div>
+                <span class="prob-big" id="demo-prob">76.0%</span>
+                <span style="font-family:var(--font-mono); font-size:18px; color:var(--muted); margin-left:10px;">YES</span>
+              </div>
+              <span class="prob-delta" id="prob-delta">+3.3% (+1.0 Ⓝ YES)</span>
+            </div>
+            <div class="prob-bar-bg">
+              <div class="prob-bar-fill" id="demo-fill"></div>
+            </div>
+          </section>
+
+          <!-- Confidence-Highlighted Article -->
+          <section class="card" id="article-card">
+            <div class="article-title">
+              <span>AI-Synthesized Confidence Article</span>
+              <span id="conf-tag" style="color:var(--accent-strong)">76.0% · Market-Weighted</span>
+            </div>
+            <p class="article-p">
+              <span class="highlight-sent" id="sent-1">Security disclosures and bug bounty records document audit remediations prior to production ramp on NEAR Intents.</span>
+              <span class="highlight-sent" id="sent-2" style="margin-left:6px;">On-chain verifier deployments match the remediated release hash with zero open critical advisories.</span>
+            </p>
+          </section>
+
+          <!-- TEE Jury Ruling Record -->
+          <section class="card jury-panel" id="jury-panel">
+            <div class="article-title" style="margin-bottom:6px;">
+              <span>Confidential TEE Jury Verdict · NEAR AI Cloud</span>
+              <span style="color:var(--accent-strong)">Ed25519 Attested · 3 / 3 YES</span>
+            </div>
+            <div class="jury-row">
+              <div class="jury-chip" id="j-chip-1">
+                <div class="jury-name">DeepSeek-V3</div>
+                <div class="jury-vote">YES · Enclave Verified</div>
+              </div>
+              <div class="jury-chip" id="j-chip-2">
+                <div class="jury-name">Qwen-2.5</div>
+                <div class="jury-vote">YES · Enclave Verified</div>
+              </div>
+              <div class="jury-chip" id="j-chip-3">
+                <div class="jury-name">Llama-3.3</div>
+                <div class="jury-vote">YES · Enclave Verified</div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div class="col-right">
+          <!-- Trade Widget -->
+          <section class="card" id="trade-card">
+            <div class="widget-label">Continuous AMM Trade</div>
+            <div class="trade-tabs">
+              <div class="tab-btn yes-active">Buy YES</div>
+              <div class="tab-btn">Buy NO</div>
+            </div>
+            <div class="input-box">
+              <span>1.00</span>
+              <span style="color:var(--muted); font-size:17px;">NEAR (Ⓝ)</span>
+            </div>
+            <div class="action-btn btn-yes" id="buy-btn">Buy +1.0 Ⓝ YES Shares</div>
+            <div class="quote-line">
+              <span>Post-Trade YES Price</span>
+              <span id="quote-post" style="color:var(--ink)">79.3%</span>
+            </div>
+          </section>
+
+          <!-- Escalate & Settle Panel -->
+          <section class="card" id="esc-card">
+            <div class="widget-label">Dispute & Settlement</div>
+            <div class="action-btn btn-escalate" id="esc-btn">Escalate to AI Jury · 0.05 Ⓝ Bond</div>
+            <div class="quote-line">
+              <span>Challenge Window</span>
+              <span id="cw-text" style="color:var(--ink)">Ready when escalated</span>
+            </div>
+            <div class="action-btn btn-settle" id="settle-btn" style="margin-top:18px; opacity:0.45;">
+              Settle & Open Next Epoch
+            </div>
+          </section>
+        </div>
+      </main>
+
+      <!-- Outro Lockup (18.0s - 20.5s) -->
+      <section class="outro-overlay clip" id="outro" data-start="17.8" data-duration="2.7" data-track-index="0">
+        <div class="outro-title">PERPETUA</div>
+        <div class="outro-sub">Claim → Market → TEE Jury → On-Chain Settlement</div>
+      </section>
+    </div>
+
+    <script>
+      window.__timelines = window.__timelines || {};
+      const tl = gsap.timeline({ paused: true });
+      const probState = { val: 76.0 };
+
+      // Beat 1: Initial entrance (0 -> 3.0s)
+      tl.fromTo("#claim-card, #article-card, #trade-card, #esc-card", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.5, stagger: 0.1, ease: "power3.out" }, 0.1);
+
+      // Beat 2: Buy +1.0 NEAR YES click at 4.2s -> 76.0% to 79.3%
+      tl.to("#buy-btn", { scale: 0.96, duration: 0.1, yoyo: true, repeat: 1, ease: "power2.inOut" }, 4.2)
+        .to("#demo-fill", { width: "79.3%", duration: 1.1, ease: "power3.out" }, 4.35)
+        .to(
+          probState,
+          {
+            val: 79.3,
+            duration: 1.1,
+            ease: "power3.out",
+            onUpdate: () => {
+              const p = document.getElementById("demo-prob");
+              const c = document.getElementById("conf-tag");
+              if (p) p.textContent = probState.val.toFixed(1) + "%";
+              if (c) c.textContent = probState.val.toFixed(1) + "% · Market-Weighted";
+            },
+          },
+          4.35
+        )
+        .to("#prob-delta", { opacity: 1, duration: 0.35 }, 4.5);
+
+      // Beat 3: Highlight article sentences (7.5s) & Escalate click (9.8s)
+      tl.add(() => {
+        document.getElementById("sent-1")?.classList.add("lit");
+        document.getElementById("sent-2")?.classList.add("lit");
+      }, 7.5)
+        .to("#esc-btn", { scale: 0.96, duration: 0.1, yoyo: true, repeat: 1 }, 9.8)
+        .add(() => {
+          const b = document.getElementById("status-badge");
+          if (b) {
+            b.className = "pill pill-escalated";
+            b.textContent = "Escalated · Market Frozen";
+          }
+          document.getElementById("st-trade")?.classList.remove("active");
+          document.getElementById("st-esc")?.classList.add("active");
+          const cw = document.getElementById("cw-text");
+          if (cw) cw.textContent = "Awaiting 3-Model TEE Jury";
+        }, 10.2);
+
+      // Beat 4: TEE Jury Verdict reveals (11.5s - 16.5s)
+      tl.to("#jury-panel", { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 11.5)
+        .fromTo("#j-chip-1, #j-chip-2, #j-chip-3", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.4, stagger: 0.35, ease: "power3.out" }, 11.8)
+        .add(() => {
+          document.getElementById("st-esc")?.classList.remove("active");
+          document.getElementById("st-jury")?.classList.add("active");
+          const cw = document.getElementById("cw-text");
+          if (cw) cw.textContent = "Window Elapsed · Ready to Settle";
+        }, 13.5)
+        .to("#settle-btn", { opacity: 1, duration: 0.35 }, 14.2);
+
+      // Beat 5: Settle click (16.8s) -> Settled + Outro (18.01s)
+      tl.to("#settle-btn", { scale: 0.96, duration: 0.1, yoyo: true, repeat: 1 }, 16.8)
+        .add(() => {
+          const b = document.getElementById("status-badge");
+          if (b) {
+            b.className = "pill pill-settled";
+            b.textContent = "Settled · Epoch 2 Open";
+          }
+          document.getElementById("st-jury")?.classList.remove("active");
+          document.getElementById("st-settle")?.classList.add("active");
+        }, 17.0)
+        .to("#outro", { opacity: 1, duration: 0.45, ease: "power2.out" }, 18.01);
+
+      window.__timelines["main"] = tl;
+      window.tl = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>
+

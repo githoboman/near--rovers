@@ -1,0 +1,21 @@
+{
+  "name": "perpetua-hedera-contract",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "deploy:testnet": "hardhat run scripts/deploy.ts --network hederaTestnet",
+    "deploy:mainnet": "hardhat run scripts/deploy.ts --network hederaMainnet"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-viem": "^2.0.1",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^22.0.0",
+    "hardhat": "^2.22.19",
+    "mocha": "^10.8.2",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.8.0",
+    "viem": "^2.23.6"
+  }
+}

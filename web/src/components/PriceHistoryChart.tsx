@@ -95,8 +95,8 @@ export function PriceHistoryChart({ points, compact = false }: PriceHistoryChart
       >
         <defs>
           <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#00c08b" stopOpacity="0.18" />
-            <stop offset="100%" stopColor="#00c08b" stopOpacity="0.00" />
+            <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="#3b82f6" stopOpacity="0.00" />
           </linearGradient>
         </defs>
 
@@ -148,7 +148,7 @@ export function PriceHistoryChart({ points, compact = false }: PriceHistoryChart
         {coords.length > 1 && (
           <polyline
             fill="none"
-            stroke="#00c08b"
+            stroke="#3b82f6"
             strokeWidth={1.75}
             className="chart-line"
             pathLength={1}
@@ -184,7 +184,7 @@ export function PriceHistoryChart({ points, compact = false }: PriceHistoryChart
                 cx={c.x}
                 cy={c.y}
                 r={isActive ? 4.5 : isEvent ? 3 : 2}
-                fill={isActive ? "var(--ink)" : "#00c08b"}
+                fill={isActive ? "#ffffff" : "#60a5fa"}
                 stroke="var(--surface)"
                 strokeWidth={1.5}
               />

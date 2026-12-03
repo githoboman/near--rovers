@@ -1,0 +1,12 @@
+Perpetua — Truth, priced in real time.
+
+A prediction-market encyclopedia on NEAR Protocol.
+Every claim is backed by a perpetual binary AMM market (x * y = k), AI-synthesized confidence articles, and an attested 3-model Confidential TEE AI Jury on NEAR AI Cloud.
+
+01 Evidence-backed claims
+02 Continuous prediction markets
+03 AI jury (NEAR AI Cloud TEE)
+04 On-chain settlement
+
+#NEAR #NEARAI #PredictionMarkets #Perpetua
+

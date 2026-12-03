@@ -1,19 +1,20 @@
 import type { Metadata, Viewport } from "next";
-import { JetBrains_Mono, Newsreader, Plus_Jakarta_Sans } from "next/font/google";
+import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import "./globals.css";
-import { NearProvider } from "@/providers/NearProvider";
+import { HederaProvider } from "@/providers/HederaProvider";
 import { PerpetuaProvider } from "@/providers/PerpetuaStore";
 import { TopNav } from "@/components/TopNav";
 import { PageShell } from "@/components/PageShell";
 
-const sans = Plus_Jakarta_Sans({
+const sans = Inter({
   subsets: ["latin"],
   variable: "--font-sans",
   display: "swap",
 });
 
-const serif = Newsreader({
+const serif = Space_Grotesk({
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
   variable: "--font-serif",
   display: "swap",
 });
@@ -25,14 +26,14 @@ const mono = JetBrains_Mono({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#080B10",
+  themeColor: "#030508",
   colorScheme: "dark",
 };
 
 export const metadata: Metadata = {
-  title: "Perpetua — Truth, priced in real time",
+  title: "Perpetua — Autonomous DeFi Prediction Markets on Hedera",
   description:
-    "AI-synthesized encyclopedia where every claim has a perpetual prediction market and optimistic NEAR AI Cloud jury.",
+    "AI-synthesized encyclopedia on Hedera where autonomous Gemini DeFi agents trade perpetual prediction markets with HCS audit trails and on-chain guardrails.",
 };
 
 export default function RootLayout({
@@ -43,14 +44,13 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${sans.variable} ${serif.variable} ${mono.variable}`}>
       <body>
-        <NearProvider>
+        <HederaProvider>
           <PerpetuaProvider>
             <TopNav />
             <PageShell>{children}</PageShell>
           </PerpetuaProvider>
-        </NearProvider>
+        </HederaProvider>
       </body>
     </html>
   );
 }
-

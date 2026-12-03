@@ -1,4 +1,4 @@
-import { priceE6, YOCTO_PER_NEAR } from "./amm";
+import { priceE6, WEI_PER_HBAR } from "./amm";
 import {
   ArticleSentence,
   ClaimBundle,
@@ -360,26 +360,26 @@ export function buildSeedBundles(): ClaimBundle[] {
   const baseMs = Date.now() - 1000 * 60 * 60 * 24;
 
   return SEED_SPECS.map((spec) => {
-    const yesReserve = BigInt(Math.round(spec.yesNear * 1000)) * (YOCTO_PER_NEAR / 1000n);
-    const noReserve = BigInt(Math.round(spec.noNear * 1000)) * (YOCTO_PER_NEAR / 1000n);
+    const yesReserve = BigInt(Math.round(spec.yesNear * 1000)) * (WEI_PER_HBAR / 1000n);
+    const noReserve = BigInt(Math.round(spec.noNear * 1000)) * (WEI_PER_HBAR / 1000n);
     const { yes: yesP, no: noP } = priceE6(yesReserve, noReserve);
 
-    const openedNs = BigInt(baseMs) * 1_000_000n;
-    const epochLenNs = 7n * 24n * 3600n * 1_000_000_000n;
+    const openedSec = Math.floor(baseMs / 1000);
+    const epochLenSec = 7 * 24 * 3600;
 
     const claim: ClaimView = {
       id: spec.id,
-      creator: "seed.perpetua.testnet",
+      creator: "0xPerpetuaSeeder",
       text: spec.text,
       text_hash: deterministicHex(spec.text),
       evidence_uris: spec.evidence_uris,
       category: spec.category,
-      epoch_length: epochLenNs.toString(),
+      epoch_length: String(epochLenSec),
       current_epoch: 1,
       status: spec.status ?? "Open",
       page_hash: null,
       page_hash_updated_at: null,
-      created_at: openedNs.toString(),
+      created_at: String(openedSec),
     };
 
     const vault = yesReserve > noReserve ? yesReserve : noReserve;
@@ -391,10 +391,10 @@ export function buildSeedBundles(): ClaimBundle[] {
       collateral_vault: vault.toString(),
       outstanding_yes: (vault - yesReserve).toString(),
       outstanding_no: (vault - noReserve).toString(),
-      fee_pool: ((YOCTO_PER_NEAR * 35n) / 1000n).toString(),
+      fee_pool: ((WEI_PER_HBAR * 35n) / 1000n).toString(),
       fee_bps: 100,
-      opened_at: openedNs.toString(),
-      epoch_end: (openedNs + epochLenNs).toString(),
+      opened_at: String(openedSec),
+      epoch_end: String(openedSec + epochLenSec),
       status: spec.status ?? "Open",
       yes_price_e6: yesP,
       no_price_e6: noP,
@@ -418,14 +418,14 @@ export function buildSeedBundles(): ClaimBundle[] {
     const mid2 = Math.round((mid1 + yesP) / 2);
     const history: PricePoint[] = [
       { timestampMs: baseMs, yesPriceE6: 500_000, eventLabel: "Epoch 1 seeded" },
-      { timestampMs: baseMs + 4 * 3600_000, yesPriceE6: mid1, trader: "alice.testnet" },
-      { timestampMs: baseMs + 11 * 3600_000, yesPriceE6: mid2, trader: "bob.testnet" },
-      { timestampMs: baseMs + 20 * 3600_000, yesPriceE6: yesP, trader: "carol.testnet" },
+      { timestampMs: baseMs + 4 * 3600_000, yesPriceE6: mid1, trader: "0xSentinelAgent" },
+      { timestampMs: baseMs + 11 * 3600_000, yesPriceE6: mid2, trader: "0xArbiterAgent" },
+      { timestampMs: baseMs + 20 * 3600_000, yesPriceE6: yesP, trader: "0xHederaTrader" },
     ];
 
     const article = synthesizeArticleFromMarket(claim, market, null, spec.contextDetail);
     claim.page_hash = article.pageHash;
-    claim.page_hash_updated_at = (BigInt(Date.now()) * 1_000_000n).toString();
+    claim.page_hash_updated_at = String(Math.floor(Date.now() / 1000));
 
     return {
       claim,

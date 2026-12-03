@@ -1,0 +1,11 @@
+From Claim to TEE Settlement on Perpetua.
+
+Watch a live claim move through Perpetua on NEAR:
+• Buy +1.0 NEAR YES on the perpetual AMM
+• Watch sentence-level confidence update in real time
+• Escalate with a 0.05 NEAR bond
+• Receive a 3/3 Ed25519-attested Confidential TEE AI Jury ruling
+• Settle on-chain & open the next epoch
+
+#NEAR #NEARAI #DeFi #Perpetua
+

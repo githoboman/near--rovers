@@ -4,29 +4,30 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Wallet, LogOut, Menu, X } from "lucide-react";
-import { formatNear } from "@/lib/amm";
-import { CONTRACT_ID, NETWORK_LABEL } from "@/lib/near";
-import { useNear } from "@/providers/NearProvider";
+import { formatHbar } from "@/lib/amm";
+import { CONTRACT_ADDRESS, NETWORK_LABEL } from "@/lib/hedera";
+import { useHedera } from "@/providers/HederaProvider";
 import { usePerpetua } from "@/providers/PerpetuaStore";
 
 const LANDING_LINKS = [
   { href: "/#overview", label: "Protocol" },
   { href: "/#how-it-works", label: "How it works" },
   { href: "/#featured", label: "Claims" },
-  { href: "/#architecture", label: "Architecture" },
+  { href: "/agents", label: "AI Agents" },
 ];
 
 const APP_LINKS = [
   { href: "/encyclopedia", label: "Encyclopedia" },
+  { href: "/agents", label: "AI Agents" },
   { href: "/create", label: "Propose Claim" },
 ];
 
 function BrandMark() {
   return (
     <svg className="brand-mark" width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <circle cx="12" cy="12" r="9.25" stroke="currentColor" strokeWidth="1.25" opacity="0.55" />
-      <ellipse cx="12" cy="12" rx="9.25" ry="3.6" transform="rotate(-28 12 12)" stroke="currentColor" strokeWidth="1.25" />
-      <circle cx="12" cy="12" r="2.4" fill="#00c08b" />
+      <circle cx="12" cy="12" r="9.25" stroke="#cbd5e1" strokeWidth="1.25" opacity="0.7" />
+      <ellipse cx="12" cy="12" rx="9.25" ry="3.6" transform="rotate(-28 12 12)" stroke="#ffffff" strokeWidth="1.25" />
+      <circle cx="12" cy="12" r="2.6" fill="#3b82f6" />
     </svg>
   );
 }
@@ -40,11 +41,11 @@ function ModeToggle() {
       type="button"
       className="btn btn-sm"
       onClick={() => setMode(mode === "demo" ? "live" : "demo")}
-      aria-label={`Data source: ${label}. Switch to ${mode === "demo" ? "live NEAR" : "demo ledger"}.`}
+      aria-label={`Data source: ${label}. Switch to ${mode === "demo" ? "live Hedera" : "demo ledger"}.`}
       title={
         mode === "demo"
-          ? `Using seeded offline AMM & article simulator; click to query NEAR ${NETWORK_LABEL}`
-          : `Querying on-chain contract: ${CONTRACT_ID || `NEAR ${NETWORK_LABEL}`}`
+          ? `Using seeded offline AMM & article simulator; click to query ${NETWORK_LABEL}`
+          : `Querying on-chain contract: ${CONTRACT_ADDRESS || NETWORK_LABEL}`
       }
     >
       <span className="status-dot" data-tone={tone} data-pulse={loading ? "true" : "false"} aria-hidden="true" />
@@ -54,7 +55,7 @@ function ModeToggle() {
 }
 
 function WalletControl() {
-  const { accountId, balanceYocto, connecting, signIn, signOut } = useNear();
+  const { accountId, balanceWei, connecting, signIn, signOut } = useHedera();
 
   if (accountId) {
     return (
@@ -71,8 +72,10 @@ function WalletControl() {
           }}
           title={accountId}
         >
-          <span style={{ maxWidth: 120, overflow: "hidden", textOverflow: "ellipsis" }}>{accountId}</span>
-          {balanceYocto ? <span className="desktop-only"> · {formatNear(balanceYocto, 2)} Ⓝ</span> : null}
+          <span style={{ maxWidth: 120, overflow: "hidden", textOverflow: "ellipsis" }}>
+            {accountId.length > 14 ? `${accountId.slice(0, 6)}…${accountId.slice(-4)}` : accountId}
+          </span>
+          {balanceWei ? <span className="desktop-only"> · {formatHbar(balanceWei, 2)} ℏ</span> : null}
         </span>
         <button
           type="button"

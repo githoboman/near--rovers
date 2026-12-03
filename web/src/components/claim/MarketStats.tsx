@@ -1,5 +1,5 @@
 import React from "react";
-import { formatNear } from "@/lib/amm";
+import { formatHbar } from "@/lib/amm";
 import { chainTimeToDate, formatDateTime } from "@/lib/format";
 import { MarketView } from "@/lib/types";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -16,13 +16,13 @@ export function MarketStats({ market }: { market: MarketView }) {
       </div>
       <dl className="kv tabular">
         <dt>YES reserve</dt>
-        <dd style={{ color: "var(--yes)" }}>{formatNear(market.yes_reserve, 3)} Ⓝ</dd>
+        <dd style={{ color: "var(--yes)" }}>{formatHbar(market.yes_reserve, 3)} ℏ</dd>
         <dt>NO reserve</dt>
-        <dd style={{ color: "var(--no)" }}>{formatNear(market.no_reserve, 3)} Ⓝ</dd>
+        <dd style={{ color: "var(--no)" }}>{formatHbar(market.no_reserve, 3)} ℏ</dd>
         <dt>Collateral vault</dt>
-        <dd>{formatNear(market.collateral_vault, 3)} Ⓝ</dd>
+        <dd>{formatHbar(market.collateral_vault, 3)} ℏ</dd>
         <dt>Fee pool</dt>
-        <dd>{formatNear(market.fee_pool, 4)} Ⓝ</dd>
+        <dd>{formatHbar(market.fee_pool, 4)} ℏ</dd>
         <dt>Trading fee</dt>
         <dd>{(market.fee_bps / 100).toFixed(2)}%</dd>
       </dl>

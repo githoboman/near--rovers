@@ -1,8 +1,8 @@
 "use client";
 
 import React from "react";
-import { formatNear, formatPct } from "@/lib/amm";
-import { NETWORK_LABEL } from "@/lib/near";
+import { formatHbar, formatPct } from "@/lib/amm";
+import { NETWORK_LABEL } from "@/lib/hedera";
 import { useAnimatedNumber } from "@/hooks/useAnimatedNumber";
 import { useProtocolStats } from "@/hooks/useProtocolStats";
 import { usePerpetua } from "@/providers/PerpetuaStore";
@@ -38,8 +38,8 @@ export function ProtocolOverview() {
       label: "Pooled collateral",
       value: (
         <>
-          {formatNear(stats.totalVault, 2)}
-          <span style={{ fontSize: "0.4em", color: "var(--muted)", marginLeft: 8 }}>Ⓝ</span>
+          {formatHbar(stats.totalVault, 2)}
+          <span style={{ fontSize: "0.4em", color: "var(--muted)", marginLeft: 8 }}>ℏ</span>
         </>
       ),
       note: "Held across all market collateral vaults",
@@ -65,7 +65,7 @@ export function ProtocolOverview() {
             <p className="l-lede" style={{ marginTop: 0, maxWidth: 520 }}>
               {mode === "demo"
                 ? "Figures below are computed from the seeded Demo Ledger: sample claims with a simulated market maker, so you can explore the full flow without spending anything."
-                : `Figures below are read live from the Perpetua contract on NEAR ${NETWORK_LABEL}.`}
+                : `Figures below are read live from the Perpetua contract on ${NETWORK_LABEL}.`}
             </p>
           </Reveal>
         </div>
